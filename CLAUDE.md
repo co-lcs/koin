@@ -49,10 +49,18 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Ne jamais renvoyer une ligne `users` brute à une page : sélectionner les colonnes nécessaires (les hachages ne doivent pas sortir du serveur).
 - Premier admin : `scripts/create-admin.mjs` (autonome, tourne dans l'image). Garder son format de jeton synchronisé avec `tokens.ts`.
 - Les tests e2e (Playwright) ont besoin de PostgreSQL et de `DATABASE_URL`. Sans les bibliothèques système du navigateur, les lancer dans l'image `mcr.microsoft.com/playwright:v<version Playwright>-noble` (installer pnpm dedans, elle n'a pas corepack).
-- L'interface actuelle est provisoire (CSS minimal dans `src/routes/layout.css`) : le vrai design vient d'une étape dédiée.
+- Les pages d'authentification et d'administration gardent un style provisoire (`src/routes/layout.css`, variables héritées des jetons) ; leur restyle viendra plus tard.
+
+## Interface (incrément 2a)
+
+- Direction visuelle « Argile » : jetons et 4 thèmes (`galet`, `ardoise`, `nuit`, `sepia`) dans `src/lib/styles/`, icônes dans `static/icons.svg` (sprite, `<Icon name="n-home" />`). Aucune couleur codée en dur : toujours les variables CSS.
+- Thème par utilisateur : colonne `users.theme` (null = suit le système), posée côté serveur sur `<html data-theme>` par `hooks.server.ts` (`%theme%` dans `app.html`), choisie dans `/account`.
+- Composants dans `src/lib/components/` : `Amount`, `Icon`, `Button`, `Field`, `Segmented`, `Sheet` (`<dialog>` natif), `SyncStatus`, `BottomNav` (bouton « + » central), `SideNav` (≥ 900 px). Format des montants : `src/lib/format.ts` (centimes entiers, « − » typographique).
+- Piège : les données du layout (`data.user`) ne sont pas rechargées par une navigation côté client après une action ; un lien qui suit un changement d'état de l'utilisateur (ex. fin de la configuration 2FA) doit recharger la page (`data-sveltekit-reload`).
+- Pages `/enveloppes`, `/graphes`, `/comptes`, `/ajouter` : espaces réservés jusqu'aux incréments suivants.
 
 ## État
 
-Incréments 0 (fondations) et 1 (authentification) terminés, déployés et exposés en HTTPS via le tunnel Cloudflare. Prochain : étape de design visuel (plusieurs directions en démos, choix de l'utilisateur), puis incrément 2 (comptes et transactions, avec dump SQL chiffré quotidien).
+Incréments 0 (fondations) et 1 (authentification) terminés, déployés et exposés en HTTPS via le tunnel Cloudflare. Design « Argile » choisi (dossier `koin-design`, hors dépôt). Incrément 2 en trois PR : 2a socle d'interface (fait), 2b comptes et transactions, 2c dump SQL chiffré quotidien (clé symétrique `openssl`).
 
 À traiter avant ou pendant l'incrément 2 : passer en revue les PR Dependabot, inclure le conteneur dans la sauvegarde nocturne de l'hôte, copie hors site (reportée).

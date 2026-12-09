@@ -1,7 +1,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import { and, eq, lt, ne } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { sessions, users } from '../db/schema.js';
+import { sessions, users, type Theme } from '../db/schema.js';
 import { SESSION_COOKIE, secureCookies } from './config.js';
 import { generateToken, hashToken } from './tokens.js';
 
@@ -18,6 +18,7 @@ export type SessionUser = {
 	role: 'admin' | 'member';
 	totpEnabled: boolean;
 	totpExempt: boolean;
+	theme: Theme | null;
 };
 
 export type LoadedSession = { id: string; pending: boolean; user: SessionUser };
@@ -75,7 +76,8 @@ export async function loadSession(token: string): Promise<LoadedSession | null> 
 			displayName: u.displayName,
 			role: u.role,
 			totpEnabled: u.totpEnabledAt !== null,
-			totpExempt: u.totpExempt
+			totpExempt: u.totpExempt,
+			theme: u.theme
 		}
 	};
 }

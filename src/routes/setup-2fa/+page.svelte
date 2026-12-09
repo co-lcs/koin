@@ -18,7 +18,7 @@
 		<ul class="codes mono">
 			{#each form.codes as code (code)}<li>{code}</li>{/each}
 		</ul>
-		<a href={resolve('/')}>J’ai noté mes codes, continuer</a>
+		<a href={resolve('/')} data-sveltekit-reload>J’ai noté mes codes, continuer</a>
 	{:else if data.enrolled}
 		<h1>Vérification en deux étapes</h1>
 		<p>Elle est déjà configurée. <a href={resolve('/')}>Retour à l’accueil</a></p>

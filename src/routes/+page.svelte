@@ -1,9 +1,6 @@
 <svelte:head><title>Koin</title></svelte:head>
 
 <main>
-	<h1>Koin</h1>
-	<p>
-		Bonjour. L’authentification est en place ; les comptes et transactions arrivent à l’incrément
-		suivant.
-	</p>
+	<h1>Accueil</h1>
+	<p class="placeholder">Les comptes et les opérations arrivent à l’incrément 2b.</p>
 </main>

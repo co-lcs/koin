@@ -1,4 +1,8 @@
 import { fail } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '#lib/server/db/index.js';
+import { THEMES, users } from '#lib/server/db/schema.js';
 import {
 	changePassword,
 	countUnusedBackupCodes,
@@ -12,6 +16,12 @@ export const load = async ({ locals }) => {
 	const user = locals.user!;
 	const sessions = await listUserSessions(user.id);
 	return {
+		// Read from the database: `locals` was loaded before a theme action ran (see CLAUDE.md).
+		theme: await db
+			.select({ theme: users.theme })
+			.from(users)
+			.where(eq(users.id, user.id))
+			.then((r) => r[0]?.theme ?? null),
 		sessions: sessions.map((s) => ({
 			current: s.id === locals.session!.id,
 			userAgent: s.userAgent ?? 'Appareil inconnu',
@@ -21,7 +31,19 @@ export const load = async ({ locals }) => {
 	};
 };
 
+const themeSchema = z.union([z.enum(THEMES), z.literal('')]);
+
 export const actions = {
+	theme: async ({ request, locals }) => {
+		const parsed = themeSchema.safeParse(String((await request.formData()).get('theme') ?? ''));
+		if (!parsed.success) return fail(400, { section: 'theme', error: 'Thème inconnu.' });
+		await db
+			.update(users)
+			.set({ theme: parsed.data || null })
+			.where(eq(users.id, locals.user!.id));
+		return { section: 'theme', done: 'Thème enregistré.' };
+	},
+
 	password: async ({ request, locals }) => {
 		const data = await request.formData();
 		const next = String(data.get('next') ?? '');

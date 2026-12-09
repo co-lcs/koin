@@ -36,7 +36,10 @@ const authenticate: Handle = async ({ event, resolve }) => {
 			event.locals.session = { id: loaded.id };
 		}
 	}
-	return resolve(event);
+	const theme = event.locals.user?.theme;
+	return resolve(event, {
+		transformPageChunk: ({ html }) => html.replace('%theme%', theme ? `data-theme="${theme}"` : '')
+	});
 };
 
 const guard: Handle = async ({ event, resolve }) => {

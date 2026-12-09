@@ -1,35 +1,31 @@
-/* Provisional styling: the real visual design comes from a dedicated design step. */
+/* Global base. Design tokens live in $lib/styles; authentication and admin pages still use this
+   provisional styling (restyled in a later increment). */
 :root {
-	color-scheme: light dark;
-	--bg: #fafaf8;
-	--fg: #1b1b1a;
-	--muted: #6b6b66;
-	--line: #deded8;
-	--accent: #2b5d3a;
-	--danger: #a32a2a;
-	--card: #ffffff;
-}
-@media (prefers-color-scheme: dark) {
-	:root {
-		--bg: #141413;
-		--fg: #ecece8;
-		--muted: #9a9a93;
-		--line: #2c2c29;
-		--accent: #7fc796;
-		--danger: #e57373;
-		--card: #1c1c1a;
-	}
+	/* Legacy names used by the pages not yet restyled; they follow the active theme. */
+	--fg: var(--text);
+	--muted: var(--text-2);
+	--card: var(--surface);
+	--danger: var(--warn);
 }
 * {
 	box-sizing: border-box;
 }
 body {
 	margin: 0;
-	background: var(--bg);
-	color: var(--fg);
-	font:
-		16px/1.5 system-ui,
-		sans-serif;
+}
+.shell {
+	display: flex;
+	min-height: 100dvh;
+}
+.content {
+	flex: 1;
+	min-width: 0;
+	padding-bottom: var(--nav-h);
+}
+@media (min-width: 900px) {
+	.content {
+		padding-bottom: 0;
+	}
 }
 main {
 	max-width: 34rem;
@@ -96,7 +92,7 @@ button {
 	cursor: pointer;
 	background: var(--accent);
 	border-color: var(--accent);
-	color: var(--bg);
+	color: var(--accent-ink);
 	font-weight: 600;
 }
 button.secondary {
@@ -169,4 +165,23 @@ td button {
 .qr svg {
 	width: 100%;
 	height: 100%;
+}
+header.top .wordmark {
+	font: 600 1.3rem var(--font-num);
+	font-variation-settings: var(--num-settings);
+	color: var(--text);
+	text-decoration: none;
+}
+@media (min-width: 900px) {
+	header.top {
+		display: none;
+	}
+}
+.placeholder {
+	color: var(--text-2);
+}
+header.top nav a {
+	color: var(--text-2);
+	text-decoration: none;
+	font-weight: 500;
 }

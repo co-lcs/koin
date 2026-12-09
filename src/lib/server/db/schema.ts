@@ -20,6 +20,8 @@ export const appMeta = pgTable('app_meta', {
 });
 
 export const userRole = pgEnum('user_role', ['admin', 'member']);
+export const THEMES = ['galet', 'ardoise', 'nuit', 'sepia'] as const;
+export type Theme = (typeof THEMES)[number];
 export const tokenKind = pgEnum('auth_token_kind', ['invite', 'reset']);
 
 export const users = pgTable('users', {
@@ -38,6 +40,8 @@ export const users = pgTable('users', {
 	totpLastStep: bigint('totp_last_step', { mode: 'number' }),
 	/** Admin-granted exemption from the second factor. */
 	totpExempt: boolean('totp_exempt').notNull().default(false),
+	/** Null follows the system (galet or ardoise). */
+	theme: text('theme', { enum: THEMES }),
 	disabledAt: timestamp('disabled_at', { withTimezone: true }),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 });
