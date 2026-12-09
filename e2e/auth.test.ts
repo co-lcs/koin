@@ -115,6 +115,7 @@ test.describe.serial('authentication', () => {
 		await page.getByRole('button', { name: 'Valider' }).click();
 		await expect(page).toHaveURL(/\/$/);
 
+		await page.goto('/account');
 		await page.getByRole('button', { name: 'Déconnexion' }).click();
 		await login(page, adminEmail, PASSWORD);
 		await page.getByLabel('Code').fill(backupCode);

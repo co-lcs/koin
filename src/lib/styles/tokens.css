@@ -1,0 +1,263 @@
+/* ============================================================
+   Koin, jetons de design, direction « Argile »
+   Chaque thème = un bloc [data-theme="…"]. Sans attribut, le thème suit le système :
+   galet (clair) ou ardoise (sombre). Contrastes vérifiés AA :
+   texte 7:1, texte secondaire 4,5:1, éléments d'interface 3:1 (--line-strong).
+   Thèmes : galet, ardoise, nuit, sepia.
+   ============================================================ */
+
+/* ---------- Jetons communs (indépendants du thème) ---------- */
+:root {
+	/* Typographie */
+	--font-ui: 'Schibsted Grotesk', system-ui, sans-serif;
+	--font-num: 'Fraunces', Georgia, 'Times New Roman', serif;
+	--num-settings: 'SOFT' 100; /* à appliquer via font-variation-settings sur les montants */
+	--fs-hero: 3.5rem;
+	--lh-hero: 1; /* 56  montant héros */
+	--fs-xl: 2.5rem;
+	--lh-xl: 1.05; /* 40  montant de page */
+	--fs-l: 1.625rem;
+	--lh-l: 1.1; /* 26  montant de section */
+	--fs-m: 1.1875rem;
+	--lh-m: 1.2; /* 19  montant de ligne */
+	--fs-title: 1.0625rem;
+	--lh-title: 1.4; /* 17  titre de section */
+	--fs-body: 1rem;
+	--lh-body: 1.5; /* 16  corps */
+	--fs-row: 1.03rem; /* 16,5 libellé de ligne */
+	--fs-label: 0.84rem;
+	--lh-label: 1.4; /* 13,5 étiquette */
+	--fs-caption: 0.78rem; /* 12,5 légende */
+	--fw-regular: 400;
+	--fw-medium: 500;
+	--fw-semi: 600;
+	--fw-bold: 700;
+	--fw-num: 440; /* graisse des montants */
+
+	/* Espacement (base 4) */
+	--sp-1: 4px;
+	--sp-2: 8px;
+	--sp-3: 12px;
+	--sp-4: 16px;
+	--sp-5: 24px;
+	--sp-6: 32px;
+	--sp-7: 48px;
+
+	/* Rayons */
+	--r-s: 8px;
+	--r-m: 14px;
+	--r-l: 24px;
+	--r-pill: 999px;
+
+	/* Tailles interactives */
+	--hit: 48px; /* cible tactile minimale confortable */
+	--hit-sm: 44px; /* bureau, boutons secondaires */
+	--focus-ring: 2px solid var(--accent);
+	--focus-offset: 2px;
+
+	/* Mouvement */
+	--ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--dur-1: 120ms;
+	--dur-2: 220ms;
+
+	/* Mise en page */
+	--nav-h: 84px; /* barre basse mobile */
+	--side-w: 208px; /* barre latérale bureau */
+	--page-pad: 22px; /* marge latérale mobile */
+}
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--dur-1: 0ms;
+		--dur-2: 0ms;
+	}
+}
+
+/* ---------- Thèmes ---------- */
+:root,
+[data-theme='galet'] {
+	color-scheme: light;
+	--bg: #ece7e1;
+	--surface: #f6f3ef;
+	--surface-2: #e2dcd4;
+	--line: #d3cbc1;
+	--line-strong: #8c8176;
+	--text: #231f1c;
+	--text-2: #5d544c;
+	--text-3: #675d54;
+	--accent: #3e6a3b;
+	--accent-ink: #f6f3ef;
+	--accent-soft: #d3dfca;
+	--warn: #8a4f00;
+	--warn-soft: #ecd7b4;
+	--s1: #5f8a56;
+	--s2: #4f7a96;
+	--s3: #94607a;
+	--s4: #9a7a3e;
+	--s5: #3f8077;
+	--scrim: rgba(35, 31, 28, 0.4);
+	--shadow-1: 0 1px 2px rgba(60, 40, 20, 0.1);
+	--shadow-2: 0 10px 30px -8px rgba(60, 40, 20, 0.24);
+}
+
+/* Suit le système quand aucun thème n'est choisi */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		color-scheme: dark;
+		--bg: #131a16;
+		--surface: #1b241f;
+		--surface-2: #25302a;
+		--line: #33403a;
+		--line-strong: #6f8076;
+		--text: #eef1ea;
+		--text-2: #b4bfb5;
+		--text-3: #92a096;
+		--accent: #a9d09a;
+		--accent-ink: #10200c;
+		--accent-soft: #26382a;
+		--warn: #eab05a;
+		--warn-soft: #3b2f18;
+		--s1: #a9d09a;
+		--s2: #8fb6cf;
+		--s3: #d0a3bc;
+		--s4: #d6bd82;
+		--s5: #86c4b7;
+		--scrim: rgba(0, 0, 0, 0.5);
+		--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+		--shadow-2: 0 14px 34px -8px rgba(0, 0, 0, 0.65);
+	}
+}
+
+[data-theme='ardoise'] {
+	color-scheme: dark;
+	--bg: #131a16;
+	--surface: #1b241f;
+	--surface-2: #25302a;
+	--line: #33403a;
+	--line-strong: #6f8076;
+	--text: #eef1ea;
+	--text-2: #b4bfb5;
+	--text-3: #92a096;
+	--accent: #a9d09a;
+	--accent-ink: #10200c;
+	--accent-soft: #26382a;
+	--warn: #eab05a;
+	--warn-soft: #3b2f18;
+	--s1: #a9d09a;
+	--s2: #8fb6cf;
+	--s3: #d0a3bc;
+	--s4: #d6bd82;
+	--s5: #86c4b7;
+	--scrim: rgba(0, 0, 0, 0.5);
+	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+	--shadow-2: 0 14px 34px -8px rgba(0, 0, 0, 0.65);
+}
+
+[data-theme='nuit'] {
+	color-scheme: dark;
+	--bg: #10151f;
+	--surface: #182030;
+	--surface-2: #212b40;
+	--line: #2e3a52;
+	--line-strong: #74829e;
+	--text: #eaeef7;
+	--text-2: #aeb9cf;
+	--text-3: #8f9bb5;
+	--accent: #e2b97a;
+	--accent-ink: #1d1405;
+	--accent-soft: #3a2f1c;
+	--warn: #ff9a7a;
+	--warn-soft: #402418;
+	--s1: #a8d0a2;
+	--s2: #86b0e0;
+	--s3: #d4a0c4;
+	--s4: #cfc08a;
+	--s5: #7fc7c0;
+	--scrim: rgba(0, 0, 0, 0.5);
+	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+	--shadow-2: 0 14px 34px -8px rgba(0, 0, 0, 0.65);
+}
+
+[data-theme='sepia'] {
+	color-scheme: light;
+	--bg: #eadcc8;
+	--surface: #f6ecdd;
+	--surface-2: #ddcdb5;
+	--line: #cdb99d;
+	--line-strong: #867259;
+	--text: #2b1d12;
+	--text-2: #5e4a37;
+	--text-3: #66523e;
+	--accent: #4d5a1f;
+	--accent-ink: #f6ecdd;
+	--accent-soft: #d9d9b0;
+	--warn: #94370b;
+	--warn-soft: #f0cfae;
+	--s1: #5d7a3a;
+	--s2: #3f6f86;
+	--s3: #8c5470;
+	--s4: #946514;
+	--s5: #3f7f70;
+	--scrim: rgba(35, 31, 28, 0.4);
+	--shadow-1: 0 1px 2px rgba(60, 40, 20, 0.1);
+	--shadow-2: 0 10px 30px -8px rgba(60, 40, 20, 0.24);
+}
+
+/* ---------- Base ---------- */
+body {
+	background: var(--bg);
+	color: var(--text);
+	font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font-ui);
+	-webkit-text-size-adjust: 100%;
+}
+:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-offset);
+	border-radius: 6px;
+}
+
+/* ---------- Montants ----------
+   Usage : <span class="amt"><span class="sg">−</span>1 234<span class="d">,56 €</span></span>
+   Formatage : espace fine insécable (U+202F) entre milliers, virgule, « € » précédé d'une insécable. */
+.amt {
+	font-family: var(--font-num);
+	font-weight: var(--fw-num);
+	font-variation-settings: var(--num-settings);
+	font-variant-numeric: tabular-nums lining-nums;
+	font-feature-settings: 'tnum', 'lnum';
+	letter-spacing: -0.01em;
+	white-space: nowrap;
+}
+.amt .d {
+	font-size: 0.55em;
+	color: var(--text-2);
+	font-weight: 400;
+	margin-left: 0.04em;
+}
+.amt .sg {
+	margin-right: 0.06em;
+}
+.amt.pos {
+	color: var(--accent);
+}
+.amt.warn {
+	color: var(--warn);
+}
+.amt--hero {
+	font-size: var(--fs-hero);
+	line-height: var(--lh-hero);
+}
+.amt--xl {
+	font-size: var(--fs-xl);
+	line-height: var(--lh-xl);
+}
+.amt--l {
+	font-size: var(--fs-l);
+	line-height: var(--lh-l);
+}
+.amt--m {
+	font-size: var(--fs-m);
+	line-height: var(--lh-m);
+}
+.amt--s {
+	font-size: 1rem;
+}

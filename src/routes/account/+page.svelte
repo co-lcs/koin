@@ -1,6 +1,15 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
+	import Button from '#lib/components/Button.svelte';
+	import Segmented from '#lib/components/Segmented.svelte';
+	import { THEME_OPTIONS } from '#lib/theme.js';
 	let { data, form }: PageProps = $props();
+	let theme = $derived(data.theme ?? '');
+	// Live preview, and keeps <html> right after a save (the server rendered it with the old value).
+	$effect(() => {
+		if (theme) document.documentElement.dataset.theme = theme;
+		else delete document.documentElement.dataset.theme;
+	});
 	const fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
@@ -8,6 +17,14 @@
 
 <main>
 	<h1>Mon compte</h1>
+
+	<h2>Apparence</h2>
+	<form method="POST" action="?/theme">
+		<Segmented label="Thème" name="theme" options={THEME_OPTIONS} bind:value={theme} />
+		{#if form?.section === 'theme' && form.done}<p class="notice" role="status">{form.done}</p>{/if}
+		{#if form?.section === 'theme' && form.error}<p class="error" role="alert">{form.error}</p>{/if}
+		<div><Button type="submit" size="sm">Enregistrer</Button></div>
+	</form>
 
 	<h2>Mot de passe</h2>
 	<form method="POST" action="?/password">
@@ -87,4 +104,9 @@
 			</form>
 		{/if}
 	{/if}
+
+	<h2>Session</h2>
+	<form method="POST" action="/logout">
+		<div><button class="secondary" type="submit">Déconnexion</button></div>
+	</form>
 </main>
