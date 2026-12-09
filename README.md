@@ -2,7 +2,7 @@
 
 Application web de gestion de budget personnel et de couple, auto-hébergée. Pensée pour être utilisée au quotidien sur téléphone (PWA, saisie hors ligne) et sur ordinateur (analyse).
 
-> Projet en construction, développé par petits incréments. État courant : fondations (incrément 0).
+> Projet en construction, développé par petits incréments. État courant : authentification (incrément 1).
 
 ## Fonctionnalités visées
 
@@ -38,6 +38,16 @@ pnpm dev
 | `docker compose up -d` | Lance l'application complète (app + base)                |
 
 Les migrations sont appliquées automatiquement au démarrage de l'application.
+
+Variables obligatoires dans `.env` : voir `.env.example` (dont `AUTH_ENCRYPTION_KEY`, générée avec `openssl rand -base64 32`).
+
+### Créer le premier administrateur
+
+L'accès se fait sur invitation. Le premier compte se crée en ligne de commande, et la commande affiche un lien à usage unique :
+
+```bash
+docker compose exec app node scripts/create-admin.mjs --email vous@example.org --name "Votre nom"
+```
 
 ## Déploiement
 
