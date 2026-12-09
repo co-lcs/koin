@@ -9,7 +9,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY . .
 # Build analyses the app by running it: a dummy URL satisfies env validation (no connection is made).
-RUN DATABASE_URL=postgres://build:build@localhost:5432/build pnpm build
+RUN DATABASE_URL=postgres://build:build@localhost:5432/build \
+    AUTH_ENCRYPTION_KEY="$(head -c 32 /dev/zero | base64)" \
+    pnpm build
 
 FROM base AS prod-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -22,6 +24,7 @@ WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY --from=build /app/drizzle ./drizzle
+COPY scripts ./scripts
 COPY package.json ./
 USER node
 EXPOSE 3000
