@@ -1,0 +1,312 @@
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { accountMembers, accounts, transactions, users } from '../db/schema.js';
+import type { AccountInput, TransactionInput } from './validation.js';
+
+/**
+ * Every function takes the authenticated user's id and only ever touches accounts they are a member
+ * of. Never add a query on these tables without going through `memberOf`.
+ */
+// Columns are qualified by hand: Drizzle omits the table name in single-table selects, which would
+// make `id` mean the inner table's column inside the subqueries below.
+const ACCOUNT_ID = sql.raw('"accounts"."id"');
+const INITIAL = sql.raw('"accounts"."initial_balance"');
+
+const memberOf = (userId: string) =>
+	sql`${ACCOUNT_ID} in (select account_id from account_members where user_id = ${userId})`;
+
+/** Balance in cents: initial balance + income - expenses - outgoing transfers + incoming transfers. */
+const balance = sql<number>`(${INITIAL}
+	+ coalesce((select sum(case when t.kind = 'income' then t.amount else -t.amount end)
+		from transactions t where t.account_id = ${ACCOUNT_ID}), 0)
+	+ coalesce((select sum(t.amount) from transactions t where t.to_account_id = ${ACCOUNT_ID}), 0))::bigint`.mapWith(
+	Number
+);
+
+export type AccountView = {
+	id: string;
+	name: string;
+	type: string;
+	initialBalance: number;
+	balance: number;
+	isOwner: boolean;
+	archived: boolean;
+	shared: boolean;
+	members: { id: string; displayName: string }[];
+};
+
+export async function listAccounts(
+	userId: string,
+	opts: { archived?: boolean } = {}
+): Promise<AccountView[]> {
+	const rows = await db
+		.select({
+			id: accounts.id,
+			name: accounts.name,
+			type: accounts.type,
+			ownerId: accounts.ownerId,
+			initialBalance: accounts.initialBalance,
+			archivedAt: accounts.archivedAt,
+			balance
+		})
+		.from(accounts)
+		.where(and(memberOf(userId), opts.archived ? sql`true` : isNull(accounts.archivedAt)))
+		.orderBy(asc(accounts.position), asc(accounts.createdAt));
+	if (rows.length === 0) return [];
+
+	const members = await db
+		.select({
+			accountId: accountMembers.accountId,
+			id: users.id,
+			displayName: users.displayName
+		})
+		.from(accountMembers)
+		.innerJoin(users, eq(users.id, accountMembers.userId))
+		.where(
+			inArray(
+				accountMembers.accountId,
+				rows.map((r) => r.id)
+			)
+		)
+		.orderBy(asc(users.displayName));
+
+	return rows.map((r) => {
+		const list = members
+			.filter((m) => m.accountId === r.id)
+			.map(({ id, displayName }) => ({ id, displayName }));
+		return {
+			id: r.id,
+			name: r.name,
+			type: r.type,
+			initialBalance: r.initialBalance,
+			balance: r.balance,
+			isOwner: r.ownerId === userId,
+			archived: r.archivedAt !== null,
+			shared: list.length > 1,
+			members: list
+		};
+	});
+}
+
+export async function getAccount(userId: string, id: string): Promise<AccountView | null> {
+	const all = await listAccounts(userId, { archived: true });
+	return all.find((a) => a.id === id) ?? null;
+}
+
+/** Users that can be added to a shared account (everyone active except the caller). */
+export async function listShareableUsers(userId: string) {
+	return db
+		.select({ id: users.id, displayName: users.displayName })
+		.from(users)
+		.where(and(isNull(users.disabledAt), sql`${users.id} <> ${userId}`))
+		.orderBy(asc(users.displayName));
+}
+
+async function validMemberIds(userId: string, ids: string[]): Promise<string[]> {
+	const wanted = [...new Set(ids)].filter((id) => id !== userId);
+	if (wanted.length === 0) return [];
+	const found = await db
+		.select({ id: users.id })
+		.from(users)
+		.where(and(inArray(users.id, wanted), isNull(users.disabledAt)));
+	return found.map((u) => u.id);
+}
+
+export async function createAccount(userId: string, input: AccountInput): Promise<string> {
+	const members = await validMemberIds(userId, input.memberIds);
+	return db.transaction(async (tx) => {
+		const [{ next }] = await tx
+			.select({ next: sql<number>`coalesce(max(${accounts.position}), -1) + 1`.mapWith(Number) })
+			.from(accounts)
+			.where(memberOf(userId));
+		const [row] = await tx
+			.insert(accounts)
+			.values({
+				ownerId: userId,
+				name: input.name,
+				type: input.type,
+				initialBalance: input.initialBalance,
+				position: next
+			})
+			.returning({ id: accounts.id });
+		await tx
+			.insert(accountMembers)
+			.values([userId, ...members].map((uid) => ({ accountId: row.id, userId: uid })));
+		return row.id;
+	});
+}
+
+/** Owner only. Returns false when the account does not exist or the user is not its owner. */
+export async function updateAccount(
+	userId: string,
+	id: string,
+	input: AccountInput
+): Promise<boolean> {
+	const members = await validMemberIds(userId, input.memberIds);
+	return db.transaction(async (tx) => {
+		const updated = await tx
+			.update(accounts)
+			.set({ name: input.name, type: input.type, initialBalance: input.initialBalance })
+			.where(and(eq(accounts.id, id), eq(accounts.ownerId, userId)))
+			.returning({ id: accounts.id });
+		if (updated.length === 0) return false;
+		await tx.delete(accountMembers).where(eq(accountMembers.accountId, id));
+		await tx
+			.insert(accountMembers)
+			.values([userId, ...members].map((uid) => ({ accountId: id, userId: uid })));
+		return true;
+	});
+}
+
+export async function setArchived(userId: string, id: string, archived: boolean): Promise<boolean> {
+	const rows = await db
+		.update(accounts)
+		.set({ archivedAt: archived ? new Date() : null })
+		.where(and(eq(accounts.id, id), eq(accounts.ownerId, userId)))
+		.returning({ id: accounts.id });
+	return rows.length > 0;
+}
+
+export type TransactionView = {
+	id: string;
+	kind: 'expense' | 'income' | 'transfer';
+	amount: number;
+	/** Signed cents seen from the account the list is about. */
+	signed: number;
+	occurredOn: string;
+	note: string | null;
+	accountId: string;
+	toAccountId: string | null;
+	otherAccountName: string | null;
+	authorName: string;
+};
+
+export async function listTransactions(
+	userId: string,
+	accountId: string,
+	limit = 30
+): Promise<TransactionView[] | null> {
+	const [allowed] = await db
+		.select({ id: accounts.id })
+		.from(accounts)
+		.where(and(eq(accounts.id, accountId), memberOf(userId)));
+	if (!allowed) return null;
+
+	const rows = await db
+		.select({
+			id: transactions.id,
+			kind: transactions.kind,
+			amount: transactions.amount,
+			occurredOn: transactions.occurredOn,
+			note: transactions.note,
+			accountId: transactions.accountId,
+			toAccountId: transactions.toAccountId,
+			authorName: users.displayName
+		})
+		.from(transactions)
+		.innerJoin(users, eq(users.id, transactions.createdBy))
+		.where(or(eq(transactions.accountId, accountId), eq(transactions.toAccountId, accountId)))
+		.orderBy(desc(transactions.occurredOn), desc(transactions.createdAt))
+		.limit(limit);
+
+	// Names of the other side of a transfer, only for accounts the user belongs to.
+	const mine = new Map((await listAccounts(userId, { archived: true })).map((a) => [a.id, a.name]));
+	return rows.map((r) => {
+		const incoming = r.toAccountId === accountId;
+		const other = incoming ? r.accountId : r.toAccountId;
+		return {
+			...r,
+			signed: incoming || r.kind === 'income' ? r.amount : -r.amount,
+			otherAccountName: other ? (mine.get(other) ?? 'Autre compte') : null
+		};
+	});
+}
+
+export async function getTransaction(userId: string, id: string) {
+	const [row] = await db
+		.select()
+		.from(transactions)
+		.where(
+			and(
+				eq(transactions.id, id),
+				sql`(${transactions.accountId} in (select account_id from account_members where user_id = ${userId})
+					or ${transactions.toAccountId} in (select account_id from account_members where user_id = ${userId}))`
+			)
+		);
+	return row ?? null;
+}
+
+/** The user must be a member of every account the transaction touches, and none may be archived. */
+async function canUse(userId: string, accountIds: string[]): Promise<boolean> {
+	const ids = [...new Set(accountIds)];
+	const rows = await db
+		.select({ id: accounts.id })
+		.from(accounts)
+		.where(and(inArray(accounts.id, ids), isNull(accounts.archivedAt), memberOf(userId)));
+	return rows.length === ids.length;
+}
+
+export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
+const NOT_ALLOWED = 'Compte introuvable.';
+
+/** Idempotent when `input.id` is given: sending the same transaction twice creates it once. */
+export async function createTransaction(
+	userId: string,
+	input: TransactionInput
+): Promise<SaveResult> {
+	const touched = input.toAccountId ? [input.accountId, input.toAccountId] : [input.accountId];
+	if (!(await canUse(userId, touched))) return { ok: false, error: NOT_ALLOWED };
+
+	const values = {
+		...(input.id ? { id: input.id } : {}),
+		accountId: input.accountId,
+		toAccountId: input.toAccountId,
+		kind: input.kind,
+		amount: input.amount,
+		occurredOn: input.occurredOn,
+		note: input.note,
+		createdBy: userId
+	};
+	const [row] = await db
+		.insert(transactions)
+		.values(values)
+		.onConflictDoNothing({ target: transactions.id })
+		.returning({ id: transactions.id });
+	if (row) return { ok: true, id: row.id };
+
+	// Same id already stored: a retry by its author succeeds; anyone else learns nothing.
+	const existing = input.id ? await getTransaction(userId, input.id) : null;
+	if (existing && existing.createdBy === userId) return { ok: true, id: existing.id };
+	return { ok: false, error: 'Opération déjà enregistrée.' };
+}
+
+export async function updateTransaction(
+	userId: string,
+	id: string,
+	input: TransactionInput
+): Promise<SaveResult> {
+	const current = await getTransaction(userId, id);
+	if (!current) return { ok: false, error: 'Opération introuvable.' };
+	const touched = input.toAccountId ? [input.accountId, input.toAccountId] : [input.accountId];
+	if (!(await canUse(userId, touched))) return { ok: false, error: NOT_ALLOWED };
+	await db
+		.update(transactions)
+		.set({
+			accountId: input.accountId,
+			toAccountId: input.toAccountId,
+			kind: input.kind,
+			amount: input.amount,
+			occurredOn: input.occurredOn,
+			note: input.note,
+			updatedAt: new Date()
+		})
+		.where(eq(transactions.id, id));
+	return { ok: true, id };
+}
+
+export async function deleteTransaction(userId: string, id: string): Promise<boolean> {
+	const current = await getTransaction(userId, id);
+	if (!current) return false;
+	await db.delete(transactions).where(eq(transactions.id, id));
+	return true;
+}

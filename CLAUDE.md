@@ -59,8 +59,22 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Piège : les données du layout (`data.user`) ne sont pas rechargées par une navigation côté client après une action ; un lien qui suit un changement d'état de l'utilisateur (ex. fin de la configuration 2FA) doit recharger la page (`data-sveltekit-reload`).
 - Pages `/enveloppes`, `/graphes`, `/comptes`, `/ajouter` : espaces réservés jusqu'aux incréments suivants.
 
+## Comptes et transactions (incrément 2b)
+
+- Modèle et raisons : `docs/adr/0007-comptes-et-transactions.md`. Code : `src/lib/server/accounts/` (`service` : toutes les requêtes, filtrées par appartenance ; `validation` : Zod, montants saisis « 12,50 » convertis en centimes).
+- Ne jamais interroger `accounts` ou `transactions` hors de `service.ts`. Dans les sous-requêtes SQL brutes, qualifier les colonnes à la main (`"accounts"."id"`) : Drizzle omet le nom de table dans un `select` simple, et `id` désigne alors la colonne de la table interne (le solde sortait faux).
+- Pages : `/` (patrimoine, carrousel de comptes, dernières opérations), `/comptes`, `/comptes/nouveau`, `/comptes/[id]`, `/ajouter` (pavé numérique, `src/lib/keypad.ts`), `/operations/[id]` (modifier, supprimer). Les formulaires fonctionnent par POST classique ; l'identifiant de l'opération est généré à l'hydratation.
+- Tests e2e qui créent des utilisateurs : utiliser des noms affichés uniques par exécution (la base de test peut contenir ceux des exécutions précédentes).
+
+## Sauvegarde (incrément 2c)
+
+- Conteneur `backup` (`backup/`, scripts `backup.sh`, `restore.sh`, `loop.sh`) : dump quotidien chiffré dans `data/backups/`. Procédure et clés à conserver hors serveur : `docs/sauvegarde.md`, raisons : `docs/adr/0008-sauvegarde.md`.
+- Variables : `BACKUP_PASSPHRASE` (obligatoire, 20 caractères minimum ; `docker compose` refuse de démarrer sans), `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS`.
+- Le dossier `backup/` doit se trouver à côté de `compose.yaml` sur le serveur (l'image se construit localement).
+- Test manuel après modification des scripts : construire l'image, faire un dump d'une base de développement, le restaurer dans une base neuve et comparer les comptages.
+
 ## État
 
-Incréments 0 (fondations) et 1 (authentification) terminés, déployés et exposés en HTTPS via le tunnel Cloudflare. Design « Argile » choisi (dossier `koin-design`, hors dépôt). Incrément 2 en trois PR : 2a socle d'interface (fait), 2b comptes et transactions, 2c dump SQL chiffré quotidien (clé symétrique `openssl`).
+Incréments 0 (fondations) et 1 (authentification) terminés, déployés et exposés en HTTPS via le tunnel Cloudflare. Design « Argile » choisi (dossier `koin-design`, hors dépôt). Incrément 2 en trois PR : 2a socle d'interface (fait), 2b comptes et transactions (fait), 2c dump SQL chiffré quotidien (fait).
 
-À traiter avant ou pendant l'incrément 2 : passer en revue les PR Dependabot, inclure le conteneur dans la sauvegarde nocturne de l'hôte, copie hors site (reportée).
+À traiter avant ou pendant l'incrément 2 : passer en revue les PR Dependabot, inclure le conteneur dans la sauvegarde nocturne de l'hôte (elle couvre `data/backups/`), copie hors site (reportée).
