@@ -53,4 +53,6 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 
 ## État
 
-Incréments 0 (fondations) et 1 (authentification, en cours de validation). Prochain : étape de design visuel (plusieurs directions en démos), puis incrément 2 (comptes et transactions, avec dump SQL chiffré quotidien). Exposition publique via le tunnel Cloudflare : seulement à la fin de l'incrément 1.
+Incréments 0 (fondations) et 1 (authentification) terminés, déployés et exposés en HTTPS via le tunnel Cloudflare. Prochain : étape de design visuel (plusieurs directions en démos, choix de l'utilisateur), puis incrément 2 (comptes et transactions, avec dump SQL chiffré quotidien).
+
+À traiter avant ou pendant l'incrément 2 : passer en revue les PR Dependabot, inclure le conteneur dans la sauvegarde nocturne de l'hôte, copie hors site (reportée).
