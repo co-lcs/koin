@@ -37,3 +37,9 @@ export function formatEuros(cents: number): string {
 	const { sign, int } = amountParts(Math.round(cents / 100) * 100);
 	return `${sign}${int}${NBSP}€`;
 }
+
+/** Editable text for an amount field: "-1234,5" style without spaces or currency ("12,50"). */
+export function formatInput(cents: number): string {
+	const { sign, int, dec } = amountParts(cents);
+	return `${sign === MINUS ? '-' : ''}${int.replace(/\u202f/g, '')}${dec.replace(/\u00a0€$/, '')}`;
+}
