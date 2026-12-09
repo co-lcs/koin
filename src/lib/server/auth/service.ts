@@ -294,15 +294,19 @@ export async function changePassword(
 
 // ------------------------------------------------------------- TOTP setup
 
-/** Returns the pending secret, creating one if enrolment has not started. */
-export async function beginTotpEnrollment(userId: string): Promise<string> {
+/**
+ * Returns the pending secret, creating one if enrolment has not started.
+ * Returns null once TOTP is enabled: an active secret must never be replaced here.
+ */
+export async function beginTotpEnrollment(userId: string): Promise<string | null> {
 	const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-	if (user.totpSecretEnc && !user.totpEnabledAt) return decrypt(user.totpSecretEnc, encryptionKey);
+	if (!user || user.totpEnabledAt) return null;
+	if (user.totpSecretEnc) return decrypt(user.totpSecretEnc, encryptionKey);
 	const secret = generateSecret();
 	await db
 		.update(users)
 		.set({ totpSecretEnc: encrypt(secret, encryptionKey) })
-		.where(eq(users.id, userId));
+		.where(and(eq(users.id, userId), isNull(users.totpEnabledAt)));
 	return secret;
 }
 
