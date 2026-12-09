@@ -1,0 +1,23 @@
+node_modules/
+.svelte-kit/
+build/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private, local-only notes (infra details never go in this public repo)
+CLAUDE.local.md
+docs/private/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
