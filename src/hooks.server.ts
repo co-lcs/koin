@@ -43,7 +43,7 @@ const guard: Handle = async ({ event, resolve }) => {
 	const { pathname } = event.url;
 	const { user, pending } = event.locals;
 
-	if (pathname === '/healthz') return resolve(event);
+	if (pathname === '/healthz' || pathname === '/logout') return resolve(event);
 
 	if (pathname === '/login/totp') {
 		if (!pending) redirect(303, '/login');

@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, asc } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { users } from '../db/schema.js';
 import { audit } from './audit.js';
@@ -11,7 +11,7 @@ export async function listUsers() {
 			email: users.email,
 			displayName: users.displayName,
 			role: users.role,
-			hasPassword: users.passwordHash,
+			hasPassword: sql<boolean>`${users.passwordHash} is not null`,
 			totpEnabledAt: users.totpEnabledAt,
 			totpExempt: users.totpExempt,
 			disabledAt: users.disabledAt
