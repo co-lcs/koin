@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:22-slim AS base
+FROM node:25-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable
 WORKDIR /app
@@ -17,7 +17,7 @@ FROM base AS prod-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
-FROM node:22-slim AS runtime
+FROM node:25-slim AS runtime
 LABEL org.opencontainers.image.source="https://github.com/co-lcs/koin"
 ENV NODE_ENV=production PORT=3000
 WORKDIR /app
