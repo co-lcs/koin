@@ -40,6 +40,17 @@ SvelteKit 3 (TypeScript, adapter-node), PostgreSQL 17, Drizzle ORM, Zod, Vitest,
 
 Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Argon2id, TOTP, passkeys, sessions) ; hors ligne en ajout uniquement ; pas de Cloudflare Access devant l'app ; données en clair en base (pas de chiffrement de bout en bout).
 
+## Authentification (incrément 1)
+
+- Détails et raisons : `docs/adr/0003-authentification.md`. Code : `src/lib/server/auth/` (briques pures testées : `totp`, `password`, `crypto`, `rate-limit`, `backup-codes` ; logique : `service`, `session`, `admin`).
+- Garde de routes dans `src/hooks.server.ts` : tout est protégé sauf `/login`, `/invite/*`, `/reset/*`, `/healthz`. `/admin/*` est réservé aux admins. Un utilisateur sans 2FA configuré (et non dispensé) est redirigé vers `/setup-2fa`.
+- Variables : `AUTH_ENCRYPTION_KEY` (obligatoire), `ORIGIN` (HTTPS en production, sinon le cookie n'est pas `Secure`), `TRUSTED_PROXIES`.
+- Piège connu : après une action de formulaire, `load` se réexécute avec `locals.user` chargé _avant_ l'action. Ne jamais déduire un état à écrire en base de `locals` seul (c'est ce qui avait fait écraser le secret TOTP).
+- Ne jamais renvoyer une ligne `users` brute à une page : sélectionner les colonnes nécessaires (les hachages ne doivent pas sortir du serveur).
+- Premier admin : `scripts/create-admin.mjs` (autonome, tourne dans l'image). Garder son format de jeton synchronisé avec `tokens.ts`.
+- Les tests e2e (Playwright) ont besoin de PostgreSQL et de `DATABASE_URL`. Sans les bibliothèques système du navigateur, les lancer dans l'image `mcr.microsoft.com/playwright:v<version Playwright>-noble` (installer pnpm dedans, elle n'a pas corepack).
+- L'interface actuelle est provisoire (CSS minimal dans `src/routes/layout.css`) : le vrai design vient d'une étape dédiée.
+
 ## État
 
-Incrément 0 (fondations) en cours. Prochain : incrément 1 (authentification). Une étape de design visuel (plusieurs directions en démos) précède l'interface de l'incrément 2.
+Incréments 0 (fondations) et 1 (authentification, en cours de validation). Prochain : étape de design visuel (plusieurs directions en démos), puis incrément 2 (comptes et transactions, avec dump SQL chiffré quotidien). Exposition publique via le tunnel Cloudflare : seulement à la fin de l'incrément 1.

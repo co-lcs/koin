@@ -1,0 +1,90 @@
+<script lang="ts">
+	import type { PageProps } from './$types';
+	let { data, form }: PageProps = $props();
+	const fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+</script>
+
+<svelte:head><title>Compte · Koin</title></svelte:head>
+
+<main>
+	<h1>Mon compte</h1>
+
+	<h2>Mot de passe</h2>
+	<form method="POST" action="?/password">
+		<label>
+			Mot de passe actuel<input
+				name="current"
+				type="password"
+				autocomplete="current-password"
+				required
+			/>
+		</label>
+		<label>
+			Nouveau mot de passe<input
+				name="next"
+				type="password"
+				autocomplete="new-password"
+				minlength="12"
+				required
+			/>
+		</label>
+		<label>
+			Confirmation<input
+				name="confirm"
+				type="password"
+				autocomplete="new-password"
+				minlength="12"
+				required
+			/>
+		</label>
+		{#if form?.section === 'password'}
+			{#if form.error}<p class="error" role="alert">{form.error}</p>{/if}
+			{#if form.done}<p class="notice">{form.done}</p>{/if}
+		{/if}
+		<button type="submit">Modifier</button>
+	</form>
+
+	<h2>Sessions</h2>
+	<table>
+		<tbody>
+			{#each data.sessions as s (s.lastSeenAt + s.userAgent)}
+				<tr>
+					<td>{s.userAgent.slice(0, 60)}{s.current ? ' (cet appareil)' : ''}</td>
+					<td class="muted">{fmt.format(new Date(s.lastSeenAt))}</td>
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+	<form method="POST" action="?/logoutOthers">
+		{#if form?.section === 'sessions' && form.done}<p class="notice">{form.done}</p>{/if}
+		<button class="secondary" type="submit">Fermer les autres sessions</button>
+	</form>
+
+	{#if data.backupCodesLeft !== null}
+		<h2>Codes de secours</h2>
+		<p class="muted">{data.backupCodesLeft} code(s) restant(s).</p>
+		{#if form?.section === 'codes' && form.codes}
+			<p>
+				<strong>Nouveaux codes (les anciens sont invalidés, ils ne seront plus affichés) :</strong>
+			</p>
+			<ul class="codes mono">
+				{#each form.codes as code (code)}<li>{code}</li>{/each}
+			</ul>
+		{:else}
+			<form method="POST" action="?/regenerate">
+				<label>
+					Code à 6 chiffres pour confirmer<input
+						name="code"
+						inputmode="numeric"
+						autocomplete="one-time-code"
+						required
+					/>
+				</label>
+				{#if form?.section === 'codes' && form.error}<p class="error" role="alert">
+						{form.error}
+					</p>{/if}
+				<button class="secondary" type="submit">Régénérer les codes de secours</button>
+			</form>
+		{/if}
+	{/if}
+</main>
