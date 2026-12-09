@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+FROM node:22-slim AS base
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN corepack enable
+WORKDIR /app
+
+FROM base AS build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm install --frozen-lockfile
+COPY . .
+# Build analyses the app by running it: a dummy URL satisfies env validation (no connection is made).
+RUN DATABASE_URL=postgres://build:build@localhost:5432/build pnpm build
+
+FROM base AS prod-deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+
+FROM node:22-slim AS runtime
+ENV NODE_ENV=production PORT=3000
+WORKDIR /app
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=build /app/build ./build
+COPY --from=build /app/drizzle ./drizzle
+COPY package.json ./
+USER node
+EXPOSE 3000
+CMD ["node", "build"]
