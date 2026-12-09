@@ -8,3 +8,4 @@ build
 e2e
 playwright-report
 test-results
+backup
