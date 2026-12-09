@@ -1,6 +1,89 @@
-<svelte:head><title>Ajouter une opération · Koin</title></svelte:head>
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { KIND_OPTIONS, parseCents } from '#lib/accounts.js';
+	import Amount from '#lib/components/Amount.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Keypad from '#lib/components/Keypad.svelte';
+	import Segmented from '#lib/components/Segmented.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	let kind = $state('expense');
+	let typed = $state('');
+	// svelte-ignore state_referenced_locally
+	let accountId = $state(data.defaultAccountId);
+	let toAccountId = $state('');
+	// svelte-ignore state_referenced_locally
+	let date = $state(data.today);
+	let note = $state('');
+	// One id per form: a retried send cannot create the operation twice.
+	let id = $state('');
+	onMount(() => (id = crypto.randomUUID()));
+
+	const cents = $derived(parseCents(typed) ?? 0);
+	const destinations = $derived(data.accounts.filter((a) => a.id !== accountId));
+	// Keep the destination valid when the source changes.
+	$effect(() => {
+		if (!destinations.some((a) => a.id === toAccountId)) toAccountId = destinations[0]?.id ?? '';
+	});
+</script>
+
+<svelte:head><title>Ajouter · Koin</title></svelte:head>
 
 <main>
-	<h1>Ajouter une opération</h1>
-	<p class="placeholder">La saisie rapide arrive dans l’incrément 2b.</p>
+	{#if data.accounts.length === 0}
+		<EmptyState title="Crée d’abord un compte">
+			<Button href={resolve('/comptes/nouveau')}>Créer un compte</Button>
+		</EmptyState>
+	{:else}
+		<h1>Ajouter</h1>
+		<form method="POST">
+			{#if id}<input type="hidden" name="id" value={id} />{/if}
+			<Segmented label="Type d’opération" name="kind" options={KIND_OPTIONS} bind:value={kind} />
+
+			<div class="amount" aria-live="polite">
+				<Amount value={cents} size="xl" />
+				<input type="hidden" name="amount" value={typed} />
+			</div>
+			<Keypad bind:value={typed} />
+
+			<Select
+				label={kind === 'transfer' ? 'Depuis le compte' : 'Compte'}
+				name="accountId"
+				bind:value={accountId}
+				options={data.accounts.map((a) => ({ value: a.id, label: a.name }))}
+			/>
+			{#if kind === 'transfer'}
+				{#if destinations.length === 0}
+					<p class="error" role="alert">Il faut un second compte pour faire un virement.</p>
+				{:else}
+					<Select
+						label="Vers le compte"
+						name="toAccountId"
+						bind:value={toAccountId}
+						options={destinations.map((a) => ({ value: a.id, label: a.name }))}
+					/>
+				{/if}
+			{/if}
+			<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
+			<Field label="Date" name="occurredOn" type="date" bind:value={date} required />
+
+			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
+			<Button type="submit" block disabled={cents === 0 || (kind === 'transfer' && !toAccountId)}>
+				Enregistrer
+			</Button>
+		</form>
+	{/if}
 </main>
+
+<style>
+	.amount {
+		text-align: center;
+		padding: var(--sp-4) 0 var(--sp-2);
+	}
+</style>

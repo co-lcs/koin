@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountParts, formatAmount, formatEuros } from './format.js';
+import { amountParts, formatAmount, formatEuros, formatInput } from './format.js';
 
 describe('formatAmount', () => {
 	it('formats with narrow spaces, comma and a no-break space before the euro sign', () => {
@@ -35,5 +35,13 @@ describe('formatEuros', () => {
 	it('rounds to whole euros', () => {
 		expect(formatEuros(59850)).toBe('599 €');
 		expect(formatEuros(-2400)).toBe('−24 €');
+	});
+});
+
+describe('formatInput', () => {
+	it('gives plain editable text that parseCents reads back', () => {
+		expect(formatInput(123456)).toBe('1234,56');
+		expect(formatInput(-250)).toBe('-2,50');
+		expect(formatInput(0)).toBe('0,00');
 	});
 });
