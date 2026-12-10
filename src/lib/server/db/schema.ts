@@ -150,11 +150,12 @@ export const accountMembers = pgTable(
 	]
 );
 
-export const CATEGORY_KINDS = ['expense', 'income'] as const;
+export const CATEGORY_KINDS = ['expense', 'income', 'savings'] as const;
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
 export const categoryKind = pgEnum('category_kind', CATEGORY_KINDS);
 
-/** Two levels at most (enforced by the service). A top-level expense category is an envelope. */
+/** Two levels at most (enforced by the service). A top-level expense or savings category is an
+ * envelope. */
 export const categories = pgTable(
 	'categories',
 	{
@@ -202,7 +203,7 @@ export const transactions = pgTable(
 		/** Destination of a transfer; null for expenses and income. */
 		toAccountId: uuid('to_account_id').references(() => accounts.id, { onDelete: 'cascade' }),
 		kind: transactionKind('kind').notNull(),
-		/** Optional; never set on a transfer. */
+		/** Optional. A transfer may only carry a savings category (enforced by the service). */
 		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'restrict' }),
 		/** Always positive integer cents: the kind gives the direction. */
 		amount: bigint('amount', { mode: 'number' }).notNull(),
@@ -223,10 +224,6 @@ export const transactions = pgTable(
 		index('transactions_account_date_idx').on(t.accountId, t.occurredOn),
 		index('transactions_to_account_idx').on(t.toAccountId),
 		index('transactions_category_idx').on(t.categoryId),
-		check(
-			'transactions_transfer_no_category',
-			sql`${t.kind} <> 'transfer' or ${t.categoryId} is null`
-		),
 		check(
 			'transactions_transfer_no_tags',
 			sql`${t.kind} <> 'transfer' or cardinality(${t.tags}) = 0`
@@ -283,8 +280,42 @@ export const recurrences = pgTable(
 			sql`(${t.kind} = 'transfer') = (${t.toAccountId} is not null) and ${t.toAccountId} is distinct from ${t.accountId}`
 		),
 		check(
-			'recurrences_transfer_bare',
-			sql`${t.kind} <> 'transfer' or (${t.categoryId} is null and cardinality(${t.tags}) = 0)`
+			'recurrences_transfer_no_tags',
+			sql`${t.kind} <> 'transfer' or cardinality(${t.tags}) = 0`
 		)
+	]
+);
+
+/**
+ * Amount planned for an envelope from `month` (first day) onwards, until a later row replaces it.
+ * Past months are never written, so their value cannot change afterwards.
+ */
+export const envelopeAllocations = pgTable(
+	'envelope_allocations',
+	{
+		categoryId: uuid('category_id')
+			.notNull()
+			.references(() => categories.id, { onDelete: 'cascade' }),
+		month: date('month', { mode: 'string' }).notNull(),
+		amount: bigint('amount', { mode: 'number' }).notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.categoryId, t.month] }),
+		check('envelope_allocations_amount', sql`${t.amount} >= 0`)
+	]
+);
+
+/** Expected income of a budget, carried forward like allocations. */
+export const budgetIncomes = pgTable(
+	'budget_incomes',
+	{
+		/** Sorted ids of the members: envelopes shared by the same people form one budget. */
+		budgetKey: text('budget_key').notNull(),
+		month: date('month', { mode: 'string' }).notNull(),
+		amount: bigint('amount', { mode: 'number' }).notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.budgetKey, t.month] }),
+		check('budget_incomes_amount', sql`${t.amount} >= 0`)
 	]
 );

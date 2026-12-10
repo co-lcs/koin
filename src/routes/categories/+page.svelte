@@ -11,7 +11,7 @@
 	const archived = $derived(data.categories.filter((c) => c.archived));
 	const groups = $derived(
 		CATEGORY_KIND_OPTIONS.map((k) => ({
-			title: k.value === 'expense' ? 'Dépenses' : 'Revenus',
+			title: { expense: 'Dépenses', income: 'Revenus', savings: 'Épargne' }[k.value],
 			items: active.filter((c) => c.kind === k.value)
 		})).filter((g) => g.items.length > 0)
 	);

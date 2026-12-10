@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { KIND_OPTIONS, parseCents } from '#lib/accounts.js';
+	import { categoryKindFor } from '#lib/categories.js';
 	import Amount from '#lib/components/Amount.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -33,7 +34,7 @@
 	let tags = $state<string[]>([]);
 	let repeat = $state('');
 	let every = $state('1');
-	const categoryOptions = $derived(data.categories.filter((c) => c.kind === kind));
+	const categoryOptions = $derived(data.categories.filter((c) => c.kind === categoryKindFor(kind)));
 	$effect(() => {
 		if (!categoryOptions.some((c) => c.id === categoryId)) categoryId = '';
 	});
@@ -86,7 +87,7 @@
 					/>
 				{/if}
 			{/if}
-			{#if kind !== 'transfer'}
+			{#if kind !== 'transfer' || categoryOptions.length > 0}
 				<Select
 					label="Catégorie"
 					name="categoryId"
