@@ -4,6 +4,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import TagInput from '#lib/components/TagInput.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	type Props = {
@@ -20,6 +21,7 @@
 	let toAccountId = $state(t.toAccountId ?? '');
 	let date = $state(t.occurredOn);
 	let note = $state(t.note);
+	let tags = $state([...t.tags]);
 	let categoryId = $state(t.categoryId);
 	const categoryOptions = $derived([
 		{ value: '', label: 'Sans catégorie' },
@@ -63,6 +65,9 @@
 		<Select label="Catégorie" name="categoryId" bind:value={categoryId} options={categoryOptions} />
 	{/if}
 	<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
+	{#if kind !== 'transfer'}
+		<TagInput bind:tags suggestions={data.tagSuggestions} />
+	{/if}
 	<Field label="Date" name="occurredOn" type="date" bind:value={date} required />
 	{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 	<Button type="submit" block>Enregistrer</Button>

@@ -1,0 +1,2 @@
+ALTER TABLE "transactions" ADD COLUMN "tags" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_transfer_no_tags" CHECK ("transactions"."kind" <> 'transfer' or cardinality("transactions"."tags") = 0);

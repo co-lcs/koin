@@ -52,6 +52,7 @@
 						note={t.note}
 						otherAccountName={t.otherAccountName}
 						categoryLabel={t.categoryLabel}
+						tags={t.tags}
 						incoming={t.toAccountId === data.selectedId}
 						authorName={selected?.shared ? t.authorName : null}
 					/>

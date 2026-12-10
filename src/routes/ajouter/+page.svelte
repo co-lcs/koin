@@ -9,6 +9,7 @@
 	import Keypad from '#lib/components/Keypad.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import TagInput from '#lib/components/TagInput.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -28,6 +29,7 @@
 	const cents = $derived(parseCents(typed) ?? 0);
 	const destinations = $derived(data.accounts.filter((a) => a.id !== accountId));
 	let categoryId = $state('');
+	let tags = $state<string[]>([]);
 	const categoryOptions = $derived(data.categories.filter((c) => c.kind === kind));
 	$effect(() => {
 		if (!categoryOptions.some((c) => c.id === categoryId)) categoryId = '';
@@ -97,6 +99,9 @@
 				<p class="muted"><a href={resolve('/categories')}>Gérer les catégories</a></p>
 			{/if}
 			<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
+			{#if kind !== 'transfer'}
+				<TagInput bind:tags suggestions={data.tagSuggestions} />
+			{/if}
 			<Field label="Date" name="occurredOn" type="date" bind:value={date} required />
 
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
