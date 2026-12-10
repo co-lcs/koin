@@ -57,7 +57,7 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Thème par utilisateur : colonne `users.theme` (null = suit le système), posée côté serveur sur `<html data-theme>` par `hooks.server.ts` (`%theme%` dans `app.html`), choisie dans `/account`.
 - Composants dans `src/lib/components/` : `Amount`, `Icon`, `Button`, `Field`, `Segmented`, `Sheet` (`<dialog>` natif), `SyncStatus`, `BottomNav` (bouton « + » central), `SideNav` (≥ 900 px). Format des montants : `src/lib/format.ts` (centimes entiers, « − » typographique).
 - Piège : les données du layout (`data.user`) ne sont pas rechargées par une navigation côté client après une action ; un lien qui suit un changement d'état de l'utilisateur (ex. fin de la configuration 2FA) doit recharger la page (`data-sveltekit-reload`).
-- Pages `/enveloppes`, `/graphes`, `/comptes`, `/ajouter` : espaces réservés jusqu'aux incréments suivants (depuis, seuls `/enveloppes` et `/graphes` le restent).
+- Pages `/enveloppes`, `/graphes`, `/comptes`, `/ajouter` : espaces réservés jusqu'aux incréments suivants (depuis, seul `/graphes` le reste).
 
 ## Comptes et transactions (incrément 2b)
 
@@ -89,10 +89,16 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Modèle et raisons : `docs/adr/0011-recurrences.md`. Code : `src/lib/server/accounts/recurrences.ts`, calcul des dates (pur, testé) dans `src/lib/recurrence.ts`.
 - `generateDue()` tourne au démarrage, toutes les heures et après chaque création ou modification. Ses journaux ne contiennent que l'identifiant et le code d'erreur : une erreur Drizzle reprend les paramètres de la requête (montants, notes).
 
+## Budget par enveloppes (incrément 4)
+
+- Modèle et raisons : `docs/adr/0012-enveloppes.md`. Code : `src/lib/server/budget/`, calculs purs et testés dans `src/lib/budget.ts`, totaux dépensés dans `src/lib/server/accounts/spending.ts`.
+- `spending.ts` ne doit renvoyer que des totaux : ils incluent des opérations que l'utilisateur n'a pas le droit de voir.
+- Un virement ne porte qu'une catégorie de type `savings` (vérifié par `canAssign`, pas par une contrainte en base).
+
 ## Feuille de route
 
 3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
-4. Budget par enveloppes.
+4. Budget par enveloppes (fait).
 5. Dépenses partagées (« qui doit quoi », remboursements).
 6. Graphes et export CSV.
 7. PWA : hors ligne, passkeys, notifications.

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { KIND_OPTIONS } from '#lib/accounts.js';
+	import { categoryKindFor } from '#lib/categories.js';
 	import Button from '#lib/components/Button.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
@@ -28,7 +29,9 @@
 		...(t.categoryId === 'keep' && kind === t.kind
 			? [{ value: 'keep', label: 'Catégorie privée (inchangée)' }]
 			: []),
-		...data.categories.filter((c) => c.kind === kind).map((c) => ({ value: c.id, label: c.label }))
+		...data.categories
+			.filter((c) => c.kind === categoryKindFor(kind))
+			.map((c) => ({ value: c.id, label: c.label }))
 	]);
 	$effect(() => {
 		if (!categoryOptions.some((c) => c.value === categoryId)) categoryId = '';
@@ -61,7 +64,7 @@
 			options={destinations}
 		/>
 	{/if}
-	{#if kind !== 'transfer'}
+	{#if kind !== 'transfer' || categoryOptions.length > 1}
 		<Select label="Catégorie" name="categoryId" bind:value={categoryId} options={categoryOptions} />
 	{/if}
 	<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />

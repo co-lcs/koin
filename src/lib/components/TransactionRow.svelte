@@ -30,7 +30,8 @@
 	const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
 	const label = $derived(
 		note ??
-			categoryLabel ??
+			// A transfer keeps saying where the money went.
+			(kind === 'transfer' ? null : categoryLabel) ??
 			(kind === 'transfer'
 				? incoming
 					? `Virement depuis ${otherAccountName}`
@@ -42,8 +43,8 @@
 	const sub = $derived(
 		[
 			dateFmt.format(new Date(`${occurredOn}T12:00:00`)),
-			// Already the title when there is no note.
-			note ? categoryLabel : null,
+			// Already the title of an expense or income without a note.
+			note || kind === 'transfer' ? categoryLabel : null,
 			authorName,
 			...tags.map((tag) => `#${tag}`)
 		]

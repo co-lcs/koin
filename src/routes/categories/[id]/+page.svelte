@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { CATEGORY_KIND_OPTIONS } from '#lib/categories.js';
 	import Button from '#lib/components/Button.svelte';
 	import CategoryForm from '#lib/components/CategoryForm.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -16,7 +17,7 @@
 	<p><a href={resolve('/categories')}>← Catégories</a></p>
 	<h1>{c.label}</h1>
 	<p class="muted">
-		{c.kind === 'expense' ? 'Dépense' : 'Revenu'}{c.archived ? ' · archivée' : ''}
+		{CATEGORY_KIND_OPTIONS.find((k) => k.value === c.kind)?.label}{c.archived ? ' · archivée' : ''}
 	</p>
 
 	{#if c.isOwner}

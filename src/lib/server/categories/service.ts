@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { categoryLabel } from '#lib/categories.js';
+import { categoryKindFor, categoryLabel } from '#lib/categories.js';
+import { todayParis } from '#lib/dates.js';
 import { db } from '../db/index.js';
 import { categories, categoryMembers, users, type CategoryKind } from '../db/schema.js';
 import type { CategoryInput, CategoryUpdate } from './validation.js';
@@ -22,9 +23,13 @@ export type CategoryView = {
 	label: string;
 	/** True when this category or its parent is archived. */
 	archived: boolean;
+	/** "YYYY-MM" of the archiving, of itself or its parent. */
+	archivedMonth: string | null;
 	isOwner: boolean;
 	memberIds: string[];
 };
+
+const monthOf = (date: Date | null) => (date ? todayParis(date).slice(0, 7) : null);
 
 /** Visible categories, sorted by label, each subcategory right after its parent. */
 export async function listCategories(
@@ -67,6 +72,7 @@ export async function listCategories(
 				name: r.name,
 				label: categoryLabel(r.name, parent?.name ?? null),
 				archived: r.archivedAt !== null || (parent?.archivedAt ?? null) !== null,
+				archivedMonth: monthOf(parent?.archivedAt ?? r.archivedAt),
 				isOwner: r.ownerId === userId,
 				memberIds: members.filter((m) => m.categoryId === root).map((m) => m.userId),
 				sortKey: [parent?.name ?? r.name, root, parent ? r.name : '']
@@ -86,6 +92,7 @@ export async function listCategories(
 			name: c.name,
 			label: c.label,
 			archived: c.archived,
+			archivedMonth: c.archivedMonth,
 			isOwner: c.isOwner,
 			memberIds: c.memberIds
 		}));
@@ -96,10 +103,10 @@ export async function getCategory(userId: string, id: string): Promise<CategoryV
 	return all.find((c) => c.id === id) ?? null;
 }
 
-/** Whether the user may put this category on a transaction of that kind. */
+/** Whether the user may put this category on an operation of that kind. */
 export async function canAssign(userId: string, id: string, kind: string): Promise<boolean> {
 	const category = await getCategory(userId, id);
-	return !!category && !category.archived && category.kind === kind;
+	return !!category && !category.archived && category.kind === categoryKindFor(kind);
 }
 
 async function memberRows(userId: string, categoryId: string, ids: string[]) {

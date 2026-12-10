@@ -70,7 +70,7 @@ export const transactionInput = z
 	.transform((t) => ({
 		...t,
 		toAccountId: t.kind === 'transfer' ? t.toAccountId! : null,
-		categoryId: t.kind === 'transfer' ? null : (t.categoryId ?? null),
+		categoryId: t.categoryId ?? null,
 		tags: t.kind === 'transfer' ? [] : t.tags
 	}));
 export type TransactionInput = z.infer<typeof transactionInput>;
