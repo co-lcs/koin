@@ -17,6 +17,17 @@
 	let toAccountId = $state(t.toAccountId ?? '');
 	let date = $state(t.occurredOn);
 	let note = $state(t.note);
+	let categoryId = $state(t.categoryId);
+	const categoryOptions = $derived([
+		{ value: '', label: 'Sans catégorie' },
+		...(t.categoryId === 'keep' && kind === t.kind
+			? [{ value: 'keep', label: 'Catégorie privée (inchangée)' }]
+			: []),
+		...data.categories.filter((c) => c.kind === kind).map((c) => ({ value: c.id, label: c.label }))
+	]);
+	$effect(() => {
+		if (!categoryOptions.some((c) => c.value === categoryId)) categoryId = '';
+	});
 	// svelte-ignore state_referenced_locally
 	const accountOptions = data.accounts.map((a) => ({ value: a.id, label: a.name }));
 	const destinations = $derived(accountOptions.filter((a) => a.value !== accountId));
@@ -48,6 +59,14 @@
 				name="toAccountId"
 				bind:value={toAccountId}
 				options={destinations}
+			/>
+		{/if}
+		{#if kind !== 'transfer'}
+			<Select
+				label="Catégorie"
+				name="categoryId"
+				bind:value={categoryId}
+				options={categoryOptions}
 			/>
 		{/if}
 		<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />

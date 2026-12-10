@@ -57,7 +57,7 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Thème par utilisateur : colonne `users.theme` (null = suit le système), posée côté serveur sur `<html data-theme>` par `hooks.server.ts` (`%theme%` dans `app.html`), choisie dans `/account`.
 - Composants dans `src/lib/components/` : `Amount`, `Icon`, `Button`, `Field`, `Segmented`, `Sheet` (`<dialog>` natif), `SyncStatus`, `BottomNav` (bouton « + » central), `SideNav` (≥ 900 px). Format des montants : `src/lib/format.ts` (centimes entiers, « − » typographique).
 - Piège : les données du layout (`data.user`) ne sont pas rechargées par une navigation côté client après une action ; un lien qui suit un changement d'état de l'utilisateur (ex. fin de la configuration 2FA) doit recharger la page (`data-sveltekit-reload`).
-- Pages `/enveloppes`, `/graphes`, `/comptes`, `/ajouter` : espaces réservés jusqu'aux incréments suivants.
+- Pages `/enveloppes`, `/graphes`, `/comptes`, `/ajouter` : espaces réservés jusqu'aux incréments suivants (depuis, seuls `/enveloppes` et `/graphes` le restent).
 
 ## Comptes et transactions (incrément 2b)
 
@@ -72,6 +72,22 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Variables : `BACKUP_PASSPHRASE` (obligatoire, 20 caractères minimum ; `docker compose` refuse de démarrer sans), `BACKUP_HOUR_UTC`, `BACKUP_KEEP_DAYS`.
 - Le dossier `backup/` doit se trouver à côté de `compose.yaml` sur le serveur (l'image se construit localement).
 - Test manuel après modification des scripts : construire l'image, faire un dump d'une base de développement, le restaurer dans une base neuve et comparer les comptages.
+
+## Catégories (incrément 3a)
+
+- Modèle et raisons : `docs/adr/0009-categories.md`. Code : `src/lib/server/categories/` (`service` : toutes les requêtes sur `categories`, visibilité portée par la catégorie principale via `category_members`).
+- Ne jamais envoyer à une page l'identifiant ni le nom d'une catégorie que l'utilisateur ne voit pas : le formulaire de modification envoie `keep` à la place.
+- Aides communes aux tests e2e : `e2e/helpers.ts`.
+
+## Feuille de route
+
+3. 3a catégories (fait), 3b tags, 3c récurrences.
+4. Budget par enveloppes.
+5. Dépenses partagées (« qui doit quoi », remboursements).
+6. Graphes et export CSV.
+7. PWA : hors ligne, passkeys, notifications.
+
+L'ordre de 4 à 6 suit le README et reste à confirmer avant chaque incrément.
 
 ## État
 

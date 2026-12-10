@@ -27,6 +27,17 @@
 
 	const cents = $derived(parseCents(typed) ?? 0);
 	const destinations = $derived(data.accounts.filter((a) => a.id !== accountId));
+	let categoryId = $state('');
+	const categoryOptions = $derived(data.categories.filter((c) => c.kind === kind));
+	$effect(() => {
+		if (!categoryOptions.some((c) => c.id === categoryId)) categoryId = '';
+	});
+	// On a shared account, warn when some members would not see the chosen category.
+	const hiddenFromSome = $derived.by(() => {
+		const category = categoryOptions.find((c) => c.id === categoryId);
+		const account = data.accounts.find((a) => a.id === accountId);
+		return !!category && !!account?.memberIds.some((id) => !category.memberIds.includes(id));
+	});
 	// Keep the destination valid when the source changes.
 	$effect(() => {
 		if (!destinations.some((a) => a.id === toAccountId)) toAccountId = destinations[0]?.id ?? '';
@@ -69,6 +80,21 @@
 						options={destinations.map((a) => ({ value: a.id, label: a.name }))}
 					/>
 				{/if}
+			{/if}
+			{#if kind !== 'transfer'}
+				<Select
+					label="Catégorie"
+					name="categoryId"
+					bind:value={categoryId}
+					options={[
+						{ value: '', label: 'Sans catégorie' },
+						...categoryOptions.map((c) => ({ value: c.id, label: c.label }))
+					]}
+				/>
+				{#if hiddenFromSome}
+					<p class="muted">Les autres membres du compte ne verront pas cette catégorie.</p>
+				{/if}
+				<p class="muted"><a href={resolve('/categories')}>Gérer les catégories</a></p>
 			{/if}
 			<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
 			<Field label="Date" name="occurredOn" type="date" bind:value={date} required />

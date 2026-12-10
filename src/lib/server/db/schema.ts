@@ -8,6 +8,7 @@ import {
 	integer,
 	primaryKey,
 	index,
+	type AnyPgColumn,
 	jsonb,
 	pgEnum,
 	pgTable,
@@ -148,6 +149,47 @@ export const accountMembers = pgTable(
 	]
 );
 
+export const CATEGORY_KINDS = ['expense', 'income'] as const;
+export type CategoryKind = (typeof CATEGORY_KINDS)[number];
+export const categoryKind = pgEnum('category_kind', CATEGORY_KINDS);
+
+/** Two levels at most (enforced by the service). A top-level expense category is an envelope. */
+export const categories = pgTable(
+	'categories',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		ownerId: uuid('owner_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		/** Null for a top-level category. */
+		parentId: uuid('parent_id').references((): AnyPgColumn => categories.id, {
+			onDelete: 'restrict'
+		}),
+		kind: categoryKind('kind').notNull(),
+		name: text('name').notNull(),
+		archivedAt: timestamp('archived_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('categories_parent_idx').on(t.parentId)]
+);
+
+/** Who may see and use a top-level category and its subcategories. The owner is always a member. */
+export const categoryMembers = pgTable(
+	'category_members',
+	{
+		categoryId: uuid('category_id')
+			.notNull()
+			.references(() => categories.id, { onDelete: 'cascade' }),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' })
+	},
+	(t) => [
+		primaryKey({ columns: [t.categoryId, t.userId] }),
+		index('category_members_user_idx').on(t.userId)
+	]
+);
+
 export const transactions = pgTable(
 	'transactions',
 	{
@@ -159,6 +201,8 @@ export const transactions = pgTable(
 		/** Destination of a transfer; null for expenses and income. */
 		toAccountId: uuid('to_account_id').references(() => accounts.id, { onDelete: 'cascade' }),
 		kind: transactionKind('kind').notNull(),
+		/** Optional; never set on a transfer. */
+		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'restrict' }),
 		/** Always positive integer cents: the kind gives the direction. */
 		amount: bigint('amount', { mode: 'number' }).notNull(),
 		occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
@@ -172,6 +216,11 @@ export const transactions = pgTable(
 	(t) => [
 		index('transactions_account_date_idx').on(t.accountId, t.occurredOn),
 		index('transactions_to_account_idx').on(t.toAccountId),
+		index('transactions_category_idx').on(t.categoryId),
+		check(
+			'transactions_transfer_no_category',
+			sql`${t.kind} <> 'transfer' or ${t.categoryId} is null`
+		),
 		check('transactions_amount_positive', sql`${t.amount} > 0`),
 		check(
 			'transactions_transfer_target',
