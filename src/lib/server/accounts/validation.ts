@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseCents } from '#lib/accounts.js';
+import { RECURRENCE_UNITS } from '#lib/recurrence.js';
 import { MAX_TAG_LENGTH, MAX_TAGS, parseTags } from '#lib/tags.js';
 import { ACCOUNT_TYPES, TRANSACTION_KINDS } from '../db/schema.js';
 
@@ -73,6 +74,19 @@ export const transactionInput = z
 		tags: t.kind === 'transfer' ? [] : t.tags
 	}));
 export type TransactionInput = z.infer<typeof transactionInput>;
+
+/** Schedule fields, read from the same form as the transaction. No `repeat` means no recurrence. */
+export const scheduleInput = z.object({
+	repeat: z.enum(RECURRENCE_UNITS, 'Fréquence inconnue.').optional(),
+	every: z.coerce
+		.number('Intervalle invalide.')
+		.int('Intervalle invalide.')
+		.min(1, 'Intervalle invalide.')
+		.max(60, 'Intervalle trop grand (60 max).')
+		.default(1),
+	endOn: z.iso.date('Date de fin invalide.').optional()
+});
+export type ScheduleInput = z.infer<typeof scheduleInput>;
 
 /** First error message of a failed parse, for display. */
 export function firstIssue(error: z.ZodError): string {

@@ -269,7 +269,7 @@ export async function getTransaction(userId: string, id: string) {
 }
 
 /** The user must be a member of every account the transaction touches, and none may be archived. */
-async function canUse(userId: string, accountIds: string[]): Promise<boolean> {
+export async function canUse(userId: string, accountIds: string[]): Promise<boolean> {
 	const ids = [...new Set(accountIds)];
 	const rows = await db
 		.select({ id: accounts.id })
@@ -279,8 +279,8 @@ async function canUse(userId: string, accountIds: string[]): Promise<boolean> {
 }
 
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
-const NOT_ALLOWED = 'Compte introuvable.';
-const NO_CATEGORY = 'Catégorie introuvable.';
+export const NOT_ALLOWED = 'Compte introuvable.';
+export const NO_CATEGORY = 'Catégorie introuvable.';
 export const NOT_EDITABLE =
 	'Seul un membre des deux comptes peut modifier ou supprimer ce virement.';
 
@@ -320,6 +320,23 @@ export async function createTransaction(
 	return { ok: false, error: 'Opération déjà enregistrée.' };
 }
 
+/**
+ * Category to store when something is edited, or undefined when the requested one is not allowed.
+ * An unchanged category stays, even archived or private to another member. It cannot survive a
+ * change of kind, since a category is either for expenses or for income.
+ */
+export async function resolveCategory(
+	userId: string,
+	input: TransactionInput,
+	current: { kind: string; categoryId: string | null }
+): Promise<string | null | undefined> {
+	const sameKind = input.kind === current.kind;
+	const { categoryId } = input;
+	if (categoryId === 'keep') return sameKind ? current.categoryId : null;
+	if (!categoryId || (sameKind && categoryId === current.categoryId)) return categoryId;
+	return (await canAssign(userId, categoryId, input.kind)) ? categoryId : undefined;
+}
+
 export async function updateTransaction(
 	userId: string,
 	id: string,
@@ -331,15 +348,8 @@ export async function updateTransaction(
 	const touched = input.toAccountId ? [input.accountId, input.toAccountId] : [input.accountId];
 	if (!(await canUse(userId, touched))) return { ok: false, error: NOT_ALLOWED };
 
-	// An unchanged category stays, even archived or private to another member. It cannot survive a
-	// change of kind, since a category is either for expenses or for income.
-	const sameKind = input.kind === current.kind;
-	let categoryId = input.categoryId;
-	if (categoryId === 'keep') categoryId = sameKind ? current.categoryId : null;
-	else if (categoryId && !(sameKind && categoryId === current.categoryId)) {
-		if (!(await canAssign(userId, categoryId, input.kind)))
-			return { ok: false, error: NO_CATEGORY };
-	}
+	const categoryId = await resolveCategory(userId, input, current);
+	if (categoryId === undefined) return { ok: false, error: NO_CATEGORY };
 	await db
 		.update(transactions)
 		.set({

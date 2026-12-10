@@ -10,6 +10,7 @@
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import TagInput from '#lib/components/TagInput.svelte';
+	import { frequencyLabel, UNIT_OPTIONS, type RecurrenceUnit } from '#lib/recurrence.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -30,6 +31,8 @@
 	const destinations = $derived(data.accounts.filter((a) => a.id !== accountId));
 	let categoryId = $state('');
 	let tags = $state<string[]>([]);
+	let repeat = $state('');
+	let every = $state('1');
 	const categoryOptions = $derived(data.categories.filter((c) => c.kind === kind));
 	$effect(() => {
 		if (!categoryOptions.some((c) => c.id === categoryId)) categoryId = '';
@@ -103,6 +106,27 @@
 				<TagInput bind:tags suggestions={data.tagSuggestions} />
 			{/if}
 			<Field label="Date" name="occurredOn" type="date" bind:value={date} required />
+			<Select
+				label="Répéter"
+				name="repeat"
+				bind:value={repeat}
+				options={[{ value: '', label: 'Jamais' }, ...UNIT_OPTIONS]}
+			/>
+			{#if repeat}
+				<Field
+					label="Intervalle"
+					name="every"
+					type="number"
+					min="1"
+					max="60"
+					bind:value={every}
+					hint={frequencyLabel(repeat as RecurrenceUnit, Number(every) || 1)}
+					required
+				/>
+				{#if date > data.today}
+					<p class="muted">La première opération sera créée à cette date.</p>
+				{/if}
+			{/if}
 
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 			<Button type="submit" block disabled={cents === 0 || (kind === 'transfer' && !toAccountId)}>

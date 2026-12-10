@@ -1,7 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { todayParis } from '#lib/dates.js';
+import { createRecurrence, generateDue } from '#lib/server/accounts/recurrences.js';
 import { createTransaction, listAccounts, listTags } from '#lib/server/accounts/service.js';
-import { firstIssue, formToObject, transactionInput } from '#lib/server/accounts/validation.js';
+import {
+	firstIssue,
+	formToObject,
+	scheduleInput,
+	transactionInput
+} from '#lib/server/accounts/validation.js';
 import { listCategories } from '#lib/server/categories/service.js';
 
 export const load = async ({ locals, url }) => {
@@ -27,10 +33,25 @@ export const load = async ({ locals, url }) => {
 
 export const actions = {
 	default: async ({ request, locals }) => {
-		const parsed = transactionInput.safeParse(formToObject(await request.formData(), ['tags']));
+		const fields = formToObject(await request.formData(), ['tags']);
+		const parsed = transactionInput.safeParse(fields);
 		if (!parsed.success) return fail(400, { error: firstIssue(parsed.error) });
-		const result = await createTransaction(locals.user!.id, parsed.data);
-		if (!result.ok) return fail(400, { error: result.error });
-		redirect(303, `/?compte=${parsed.data.accountId}`);
+		const schedule = scheduleInput.safeParse(fields);
+		if (!schedule.success) return fail(400, { error: firstIssue(schedule.error) });
+		const userId = locals.user!.id;
+		const { repeat } = schedule.data;
+
+		// A repeated operation dated in the future is only scheduled: nothing has happened yet.
+		const later = !!repeat && parsed.data.occurredOn > todayParis();
+		if (!later) {
+			const result = await createTransaction(userId, parsed.data);
+			if (!result.ok) return fail(400, { error: result.error });
+		}
+		if (repeat) {
+			const result = await createRecurrence(userId, parsed.data, { ...schedule.data, repeat });
+			if (!result.ok) return fail(400, { error: result.error });
+			await generateDue();
+		}
+		redirect(303, later ? '/recurrences' : `/?compte=${parsed.data.accountId}`);
 	}
 };

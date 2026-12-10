@@ -33,6 +33,8 @@
 		{/each}
 	</div>
 
+	<p><a href={resolve('/recurrences')}>Récurrences</a></p>
+
 	{#if data.archived.length > 0}
 		<h2>Archivés</h2>
 		<div class="grid">

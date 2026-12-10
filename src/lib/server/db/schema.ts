@@ -17,6 +17,7 @@ import {
 	unique,
 	uuid
 } from 'drizzle-orm/pg-core';
+import { RECURRENCE_UNITS } from '../../recurrence.js';
 
 /** Placeholder table so the first migration is real. Real domain tables arrive in later increments. */
 export const appMeta = pgTable('app_meta', {
@@ -234,6 +235,56 @@ export const transactions = pgTable(
 		check(
 			'transactions_transfer_target',
 			sql`(${t.kind} = 'transfer') = (${t.toAccountId} is not null) and ${t.toAccountId} is distinct from ${t.accountId}`
+		)
+	]
+);
+
+export const recurrenceUnit = pgEnum('recurrence_unit', RECURRENCE_UNITS);
+
+/** A transaction created automatically at each due date. */
+export const recurrences = pgTable(
+	'recurrences',
+	{
+		/** From quick add, the id of the form: a retried send cannot create it twice. */
+		id: uuid('id').primaryKey().defaultRandom(),
+		accountId: uuid('account_id')
+			.notNull()
+			.references(() => accounts.id, { onDelete: 'cascade' }),
+		toAccountId: uuid('to_account_id').references(() => accounts.id, { onDelete: 'cascade' }),
+		kind: transactionKind('kind').notNull(),
+		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'restrict' }),
+		amount: bigint('amount', { mode: 'number' }).notNull(),
+		note: text('note'),
+		tags: text('tags')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		unit: recurrenceUnit('unit').notNull(),
+		every: integer('every').notNull().default(1),
+		/** Occurrences are counted from this date (see `occurrence`). */
+		startOn: date('start_on', { mode: 'string' }).notNull(),
+		nextIndex: integer('next_index').notNull(),
+		nextOn: date('next_on', { mode: 'string' }).notNull(),
+		/** Last possible date, inclusive. Null never ends. */
+		endOn: date('end_on', { mode: 'string' }),
+		/** Recorded as the author of the created transactions. */
+		createdBy: uuid('created_by')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		index('recurrences_account_idx').on(t.accountId),
+		index('recurrences_next_idx').on(t.nextOn),
+		check('recurrences_amount_positive', sql`${t.amount} > 0`),
+		check('recurrences_every_positive', sql`${t.every} > 0`),
+		check(
+			'recurrences_transfer_target',
+			sql`(${t.kind} = 'transfer') = (${t.toAccountId} is not null) and ${t.toAccountId} is distinct from ${t.accountId}`
+		),
+		check(
+			'recurrences_transfer_bare',
+			sql`${t.kind} <> 'transfer' or (${t.categoryId} is null and cardinality(${t.tags}) = 0)`
 		)
 	]
 );

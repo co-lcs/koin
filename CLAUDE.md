@@ -62,7 +62,7 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 ## Comptes et transactions (incrément 2b)
 
 - Modèle et raisons : `docs/adr/0007-comptes-et-transactions.md`. Code : `src/lib/server/accounts/` (`service` : toutes les requêtes, filtrées par appartenance ; `validation` : Zod, montants saisis « 12,50 » convertis en centimes).
-- Ne jamais interroger `accounts` ou `transactions` hors de `service.ts`. Dans les sous-requêtes SQL brutes, qualifier les colonnes à la main (`"accounts"."id"`) : Drizzle omet le nom de table dans un `select` simple, et `id` désigne alors la colonne de la table interne (le solde sortait faux).
+- Ne jamais interroger `accounts` ou `transactions` hors de `src/lib/server/accounts/`. Dans les sous-requêtes SQL brutes, qualifier les colonnes à la main (`"accounts"."id"`) : Drizzle omet le nom de table dans un `select` simple, et `id` désigne alors la colonne de la table interne (le solde sortait faux).
 - Pages : `/` (patrimoine, carrousel de comptes, dernières opérations), `/comptes`, `/comptes/nouveau`, `/comptes/[id]`, `/ajouter` (pavé numérique, `src/lib/keypad.ts`), `/operations/[id]` (modifier, supprimer). Les formulaires fonctionnent par POST classique ; l'identifiant de l'opération est généré à l'hydratation.
 - Tests e2e qui créent des utilisateurs : utiliser des noms affichés uniques par exécution (la base de test peut contenir ceux des exécutions précédentes).
 
@@ -84,9 +84,14 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Modèle et raisons : `docs/adr/0010-tags.md`. Colonne `transactions.tags`, normalisation commune au serveur et à l'interface dans `src/lib/tags.ts`, saisie `TagInput`.
 - Les formulaires d'opération doivent passer `['tags']` à `formToObject`, sinon seul le premier tag est lu.
 
+## Récurrences (incrément 3c)
+
+- Modèle et raisons : `docs/adr/0011-recurrences.md`. Code : `src/lib/server/accounts/recurrences.ts`, calcul des dates (pur, testé) dans `src/lib/recurrence.ts`.
+- `generateDue()` tourne au démarrage, toutes les heures et après chaque création ou modification. Ses journaux ne contiennent que l'identifiant et le code d'erreur : une erreur Drizzle reprend les paramètres de la requête (montants, notes).
+
 ## Feuille de route
 
-3. 3a catégories (fait), 3b tags (fait), 3c récurrences.
+3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
 4. Budget par enveloppes.
 5. Dépenses partagées (« qui doit quoi », remboursements).
 6. Graphes et export CSV.
