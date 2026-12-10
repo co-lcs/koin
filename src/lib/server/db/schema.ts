@@ -207,6 +207,11 @@ export const transactions = pgTable(
 		amount: bigint('amount', { mode: 'number' }).notNull(),
 		occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
 		note: text('note'),
+		/** Normalised by `parseTags`; everyone who sees the operation sees them. */
+		tags: text('tags')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
 		createdBy: uuid('created_by')
 			.notNull()
 			.references(() => users.id, { onDelete: 'restrict' }),
@@ -220,6 +225,10 @@ export const transactions = pgTable(
 		check(
 			'transactions_transfer_no_category',
 			sql`${t.kind} <> 'transfer' or ${t.categoryId} is null`
+		),
+		check(
+			'transactions_transfer_no_tags',
+			sql`${t.kind} <> 'transfer' or cardinality(${t.tags}) = 0`
 		),
 		check('transactions_amount_positive', sql`${t.amount} > 0`),
 		check(

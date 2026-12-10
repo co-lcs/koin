@@ -28,6 +28,18 @@ describe('transactionInput', () => {
 		for (const amount of ['0', '0,00', '-5', 'abc', '1,234'])
 			expect(transactionInput.safeParse({ ...base, amount }).success).toBe(false);
 	});
+	it('normalises tags, limits them and drops them on a transfer', () => {
+		expect(transactionInput.parse(base).tags).toEqual([]);
+		expect(transactionInput.parse({ ...base, tags: ['Été', 'été, Ski'] }).tags).toEqual([
+			'été',
+			'ski'
+		]);
+		const many = Array.from({ length: 11 }, (_, i) => `t${i}`);
+		expect(transactionInput.safeParse({ ...base, tags: many }).success).toBe(false);
+		expect(transactionInput.safeParse({ ...base, tags: ['x'.repeat(31)] }).success).toBe(false);
+		const transfer = { ...base, kind: 'transfer', toAccountId: B, tags: ['ski'] };
+		expect(transactionInput.parse(transfer).tags).toEqual([]);
+	});
 	it('refuses impossible dates', () => {
 		expect(transactionInput.safeParse({ ...base, occurredOn: '2026-02-31' }).success).toBe(false);
 		expect(transactionInput.safeParse({ ...base, occurredOn: '09/12/2026' }).success).toBe(false);

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseCents } from '#lib/accounts.js';
+import { MAX_TAG_LENGTH, MAX_TAGS, parseTags } from '#lib/tags.js';
 import { ACCOUNT_TYPES, TRANSACTION_KINDS } from '../db/schema.js';
 
 const amount = z.string().transform((v, ctx) => {
@@ -20,6 +21,17 @@ export const accountInput = z.object({
 });
 export type AccountInput = z.infer<typeof accountInput>;
 
+const tags = z
+	.array(z.string().max(500))
+	.max(50)
+	.default([])
+	.transform(parseTags)
+	.refine((list) => list.length <= MAX_TAGS, `Trop de tags (${MAX_TAGS} max).`)
+	.refine(
+		(list) => list.every((t) => t.length <= MAX_TAG_LENGTH),
+		`Tag trop long (${MAX_TAG_LENGTH} max).`
+	);
+
 export const transactionInput = z
 	.object({
 		id: z.uuid().optional(),
@@ -28,6 +40,7 @@ export const transactionInput = z
 		toAccountId: z.uuid().optional(),
 		/** `keep` leaves a category the editor cannot see (private to another member) in place. */
 		categoryId: z.union([z.uuid(), z.literal('keep')], 'Catégorie introuvable.').optional(),
+		tags,
 		amount: amount.refine((c) => c > 0, 'Le montant doit être supérieur à zéro.'),
 		occurredOn: z.string('Choisis une date.').pipe(z.iso.date('Date invalide.')),
 		note: z
@@ -56,7 +69,8 @@ export const transactionInput = z
 	.transform((t) => ({
 		...t,
 		toAccountId: t.kind === 'transfer' ? t.toAccountId! : null,
-		categoryId: t.kind === 'transfer' ? null : (t.categoryId ?? null)
+		categoryId: t.kind === 'transfer' ? null : (t.categoryId ?? null),
+		tags: t.kind === 'transfer' ? [] : t.tags
 	}));
 export type TransactionInput = z.infer<typeof transactionInput>;
 

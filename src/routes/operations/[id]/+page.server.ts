@@ -4,6 +4,7 @@ import {
 	deleteTransaction,
 	getTransaction,
 	listAccounts,
+	listTags,
 	NOT_EDITABLE,
 	updateTransaction
 } from '#lib/server/accounts/service.js';
@@ -35,6 +36,7 @@ export const load = async ({ locals, params }) => {
 	const categoryId = t.categoryId ? (current ? current.id : 'keep') : '';
 	return {
 		readOnly: null,
+		tagSuggestions: await listTags(userId),
 		categories: all
 			.filter((c) => !c.archived || c.id === t.categoryId)
 			.map((c) => ({ id: c.id, kind: c.kind, label: c.label })),
@@ -46,6 +48,7 @@ export const load = async ({ locals, params }) => {
 			toAccountId: t.toAccountId,
 			occurredOn: t.occurredOn,
 			note: t.note ?? '',
+			tags: t.tags,
 			amountText: formatInput(t.amount)
 		},
 		accounts: accounts.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name }))
@@ -54,7 +57,7 @@ export const load = async ({ locals, params }) => {
 
 export const actions = {
 	update: async ({ request, locals, params }) => {
-		const parsed = transactionInput.safeParse(formToObject(await request.formData()));
+		const parsed = transactionInput.safeParse(formToObject(await request.formData(), ['tags']));
 		if (!parsed.success) return fail(400, { error: firstIssue(parsed.error) });
 		const result = await updateTransaction(locals.user!.id, params.id, parsed.data);
 		if (!result.ok) return fail(result.error === NOT_EDITABLE ? 403 : 400, { error: result.error });

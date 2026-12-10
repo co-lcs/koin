@@ -9,6 +9,7 @@
 		note: string | null;
 		otherAccountName: string | null;
 		categoryLabel?: string | null;
+		tags?: string[];
 		/** Shown only on shared accounts. */
 		authorName?: string | null;
 		incoming?: boolean;
@@ -21,6 +22,7 @@
 		note,
 		otherAccountName,
 		categoryLabel,
+		tags = [],
 		authorName,
 		incoming
 	}: Props = $props();
@@ -42,7 +44,8 @@
 			dateFmt.format(new Date(`${occurredOn}T12:00:00`)),
 			// Already the title when there is no note.
 			note ? categoryLabel : null,
-			authorName
+			authorName,
+			...tags.map((tag) => `#${tag}`)
 		]
 			.filter(Boolean)
 			.join(' · ')
@@ -85,5 +88,8 @@
 	.sub {
 		font-size: var(--fs-caption);
 		color: var(--text-3);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { todayParis } from '#lib/dates.js';
-import { createTransaction, listAccounts } from '#lib/server/accounts/service.js';
+import { createTransaction, listAccounts, listTags } from '#lib/server/accounts/service.js';
 import { firstIssue, formToObject, transactionInput } from '#lib/server/accounts/validation.js';
 import { listCategories } from '#lib/server/categories/service.js';
 
@@ -20,13 +20,14 @@ export const load = async ({ locals, url }) => {
 			memberIds: c.memberIds
 		})),
 		defaultAccountId: accounts.find((a) => a.id === wanted)?.id ?? accounts[0]?.id ?? '',
+		tagSuggestions: await listTags(locals.user!.id),
 		today: todayParis()
 	};
 };
 
 export const actions = {
 	default: async ({ request, locals }) => {
-		const parsed = transactionInput.safeParse(formToObject(await request.formData()));
+		const parsed = transactionInput.safeParse(formToObject(await request.formData(), ['tags']));
 		if (!parsed.success) return fail(400, { error: firstIssue(parsed.error) });
 		const result = await createTransaction(locals.user!.id, parsed.data);
 		if (!result.ok) return fail(400, { error: result.error });

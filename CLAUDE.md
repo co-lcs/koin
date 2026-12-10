@@ -79,9 +79,14 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Ne jamais envoyer à une page l'identifiant ni le nom d'une catégorie que l'utilisateur ne voit pas : le formulaire de modification envoie `keep` à la place.
 - Aides communes aux tests e2e : `e2e/helpers.ts`.
 
+## Tags (incrément 3b)
+
+- Modèle et raisons : `docs/adr/0010-tags.md`. Colonne `transactions.tags`, normalisation commune au serveur et à l'interface dans `src/lib/tags.ts`, saisie `TagInput`.
+- Les formulaires d'opération doivent passer `['tags']` à `formToObject`, sinon seul le premier tag est lu.
+
 ## Feuille de route
 
-3. 3a catégories (fait), 3b tags, 3c récurrences.
+3. 3a catégories (fait), 3b tags (fait), 3c récurrences.
 4. Budget par enveloppes.
 5. Dépenses partagées (« qui doit quoi », remboursements).
 6. Graphes et export CSV.

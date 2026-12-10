@@ -168,6 +168,17 @@ export async function setArchived(userId: string, id: string, archived: boolean)
 	return rows.length > 0;
 }
 
+/** Tags already used on accounts the user belongs to, most frequent first. */
+export async function listTags(userId: string): Promise<string[]> {
+	const rows = await db.execute<{ tag: string }>(sql`
+		select tag from transactions t, unnest(t.tags) as tag
+		where t.account_id in (select account_id from account_members where user_id = ${userId})
+		group by tag
+		order by count(*) desc, tag
+		limit 100`);
+	return rows.map((r) => r.tag);
+}
+
 export type TransactionView = {
 	id: string;
 	kind: 'expense' | 'income' | 'transfer';
@@ -176,6 +187,7 @@ export type TransactionView = {
 	signed: number;
 	occurredOn: string;
 	note: string | null;
+	tags: string[];
 	accountId: string;
 	toAccountId: string | null;
 	otherAccountName: string | null;
@@ -202,6 +214,7 @@ export async function listTransactions(
 			amount: transactions.amount,
 			occurredOn: transactions.occurredOn,
 			note: transactions.note,
+			tags: transactions.tags,
 			accountId: transactions.accountId,
 			toAccountId: transactions.toAccountId,
 			categoryId: transactions.categoryId,
@@ -291,6 +304,7 @@ export async function createTransaction(
 		amount: input.amount,
 		occurredOn: input.occurredOn,
 		note: input.note,
+		tags: input.tags,
 		createdBy: userId
 	};
 	const [row] = await db
@@ -336,6 +350,7 @@ export async function updateTransaction(
 			amount: input.amount,
 			occurredOn: input.occurredOn,
 			note: input.note,
+			tags: input.tags,
 			updatedAt: new Date()
 		})
 		.where(eq(transactions.id, id));
