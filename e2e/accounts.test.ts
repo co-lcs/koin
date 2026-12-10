@@ -139,4 +139,43 @@ test.describe.serial('accounts and transactions', () => {
 		await bobPage.getByRole('link', { name: /Joint/ }).click();
 		await expect(bobPage.getByText('Seul le propriétaire peut modifier ce compte.')).toBeVisible();
 	});
+
+	test('a transfer is changed only by a member of both accounts', async () => {
+		await openAdd(alicePage);
+		await alicePage.getByRole('button', { name: 'Virement' }).click();
+		await alicePage.locator('select[name="accountId"]').selectOption({ label: 'Courant Alice' });
+		await alicePage.getByLabel('Vers le compte').selectOption({ label: 'Joint' });
+		await typeAmount(alicePage, '25');
+		await alicePage.getByRole('button', { name: 'Enregistrer' }).click();
+		await expect(alicePage).toHaveURL(/\/\?compte=/);
+
+		// Bob only belongs to the destination: he sees the transfer, nothing more.
+		await bobPage.goto('/');
+		const jointId = new URL(
+			(await bobPage.getByRole('link', { name: /Joint/ }).getAttribute('href'))!,
+			ORIGIN
+		).searchParams.get('compte')!;
+		await bobPage.getByRole('link', { name: /Virement depuis Autre compte/ }).click();
+		await expect(bobPage).toHaveURL(/\/operations\//);
+		const path = new URL(bobPage.url()).pathname;
+		const headers = { origin: ORIGIN, accept: 'application/json' };
+
+		const rewrite = await bobPage.request.post(`${path}?/update`, {
+			form: { kind: 'expense', accountId: jointId, amount: '1', occurredOn: '2026-12-09' },
+			headers
+		});
+		expect(await rewrite.json()).toMatchObject({ type: 'failure', status: 403 });
+		const removal = await bobPage.request.post(`${path}?/delete`, { form: {}, headers });
+		expect(await removal.json()).toMatchObject({ type: 'failure', status: 403 });
+
+		await bobPage.reload();
+		await expect(bobPage.getByText('Seul un membre des deux comptes')).toBeVisible();
+		await expect(bobPage.getByRole('button', { name: 'Enregistrer' })).toHaveCount(0);
+		await expect(bobPage.getByRole('button', { name: 'Supprimer l’opération' })).toHaveCount(0);
+
+		// Alice belongs to both and still can.
+		await alicePage.goto(path);
+		await alicePage.getByRole('button', { name: 'Supprimer l’opération' }).click();
+		await expect(alicePage).toHaveURL(`${ORIGIN}/`);
+	});
 });
