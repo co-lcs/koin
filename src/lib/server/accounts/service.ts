@@ -230,6 +230,10 @@ export async function listTransactions(
 	});
 }
 
+/**
+ * Visible to a member of either side. `editable` requires membership of every account it touches:
+ * changing a transfer changes both balances.
+ */
 export async function getTransaction(userId: string, id: string) {
 	const [row] = await db
 		.select()
@@ -241,7 +245,14 @@ export async function getTransaction(userId: string, id: string) {
 					or ${transactions.toAccountId} in (select account_id from account_members where user_id = ${userId}))`
 			)
 		);
-	return row ?? null;
+	if (!row) return null;
+	const mine = await db
+		.select({ id: accountMembers.accountId })
+		.from(accountMembers)
+		.where(eq(accountMembers.userId, userId));
+	const ids = new Set(mine.map((m) => m.id));
+	const editable = ids.has(row.accountId) && (!row.toAccountId || ids.has(row.toAccountId));
+	return { ...row, editable };
 }
 
 /** The user must be a member of every account the transaction touches, and none may be archived. */
@@ -257,6 +268,8 @@ async function canUse(userId: string, accountIds: string[]): Promise<boolean> {
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
 const NOT_ALLOWED = 'Compte introuvable.';
 const NO_CATEGORY = 'Catégorie introuvable.';
+export const NOT_EDITABLE =
+	'Seul un membre des deux comptes peut modifier ou supprimer ce virement.';
 
 /** Idempotent when `input.id` is given: sending the same transaction twice creates it once. */
 export async function createTransaction(
@@ -300,6 +313,7 @@ export async function updateTransaction(
 ): Promise<SaveResult> {
 	const current = await getTransaction(userId, id);
 	if (!current) return { ok: false, error: 'Opération introuvable.' };
+	if (!current.editable) return { ok: false, error: NOT_EDITABLE };
 	const touched = input.toAccountId ? [input.accountId, input.toAccountId] : [input.accountId];
 	if (!(await canUse(userId, touched))) return { ok: false, error: NOT_ALLOWED };
 
@@ -328,9 +342,10 @@ export async function updateTransaction(
 	return { ok: true, id };
 }
 
-export async function deleteTransaction(userId: string, id: string): Promise<boolean> {
+export async function deleteTransaction(userId: string, id: string): Promise<SaveResult> {
 	const current = await getTransaction(userId, id);
-	if (!current) return false;
+	if (!current) return { ok: false, error: 'Opération introuvable.' };
+	if (!current.editable) return { ok: false, error: NOT_EDITABLE };
 	await db.delete(transactions).where(eq(transactions.id, id));
-	return true;
+	return { ok: true, id };
 }

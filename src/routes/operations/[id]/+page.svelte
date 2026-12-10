@@ -1,80 +1,28 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { KIND_OPTIONS } from '#lib/accounts.js';
-	import Button from '#lib/components/Button.svelte';
-	import Field from '#lib/components/Field.svelte';
-	import Segmented from '#lib/components/Segmented.svelte';
-	import Select from '#lib/components/Select.svelte';
+	import Amount from '#lib/components/Amount.svelte';
+	import EditForm from './EditForm.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	// svelte-ignore state_referenced_locally
-	const t = data.transaction;
-
-	let kind = $state<string>(t.kind);
-	let amount = $state(t.amountText);
-	let accountId = $state(t.accountId);
-	let toAccountId = $state(t.toAccountId ?? '');
-	let date = $state(t.occurredOn);
-	let note = $state(t.note);
-	let categoryId = $state(t.categoryId);
-	const categoryOptions = $derived([
-		{ value: '', label: 'Sans catégorie' },
-		...(t.categoryId === 'keep' && kind === t.kind
-			? [{ value: 'keep', label: 'Catégorie privée (inchangée)' }]
-			: []),
-		...data.categories.filter((c) => c.kind === kind).map((c) => ({ value: c.id, label: c.label }))
-	]);
-	$effect(() => {
-		if (!categoryOptions.some((c) => c.value === categoryId)) categoryId = '';
-	});
-	// svelte-ignore state_referenced_locally
-	const accountOptions = data.accounts.map((a) => ({ value: a.id, label: a.name }));
-	const destinations = $derived(accountOptions.filter((a) => a.value !== accountId));
-	$effect(() => {
-		if (!destinations.some((a) => a.value === toAccountId))
-			toAccountId = destinations[0]?.value ?? '';
-	});
+	const dateFmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' });
 </script>
 
 <svelte:head><title>Opération · Koin</title></svelte:head>
 
 <main>
 	<p><a href={resolve('/')}>← Accueil</a></p>
-	<h1>Modifier l’opération</h1>
-	<form method="POST" action="?/update">
-		<Segmented label="Type d’opération" name="kind" options={KIND_OPTIONS} bind:value={kind} />
-		<Field
-			label="Montant (€)"
-			name="amount"
-			bind:value={amount}
-			inputmode="decimal"
-			autocomplete="off"
-			required
-		/>
-		<Select label="Compte" name="accountId" bind:value={accountId} options={accountOptions} />
-		{#if kind === 'transfer'}
-			<Select
-				label="Vers le compte"
-				name="toAccountId"
-				bind:value={toAccountId}
-				options={destinations}
-			/>
-		{/if}
-		{#if kind !== 'transfer'}
-			<Select
-				label="Catégorie"
-				name="categoryId"
-				bind:value={categoryId}
-				options={categoryOptions}
-			/>
-		{/if}
-		<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
-		<Field label="Date" name="occurredOn" type="date" bind:value={date} required />
-		{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
-		<Button type="submit" block>Enregistrer</Button>
-	</form>
-	<form method="POST" action="?/delete">
-		<Button type="submit" variant="ghost" block>Supprimer l’opération</Button>
-	</form>
+	{#if data.readOnly}
+		<h1>Virement</h1>
+		<Amount value={data.readOnly.amount} size="xl" />
+		<p>De {data.readOnly.from} vers {data.readOnly.to}</p>
+		<p class="muted">
+			{dateFmt.format(new Date(`${data.readOnly.occurredOn}T12:00:00`))}
+			{#if data.readOnly.note}· {data.readOnly.note}{/if}
+		</p>
+		<p class="muted">{data.readOnly.reason}</p>
+	{:else}
+		<h1>Modifier l’opération</h1>
+		<EditForm {data} {form} />
+	{/if}
 </main>

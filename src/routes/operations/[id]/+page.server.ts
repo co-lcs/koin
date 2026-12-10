@@ -4,6 +4,7 @@ import {
 	deleteTransaction,
 	getTransaction,
 	listAccounts,
+	NOT_EDITABLE,
 	updateTransaction
 } from '#lib/server/accounts/service.js';
 import { firstIssue, formToObject, transactionInput } from '#lib/server/accounts/validation.js';
@@ -13,12 +14,27 @@ export const load = async ({ locals, params }) => {
 	const userId = locals.user!.id;
 	const t = await getTransaction(userId, params.id);
 	if (!t) error(404, 'Opération introuvable');
-	const accounts = await listAccounts(userId);
+	const accounts = await listAccounts(userId, { archived: true });
+	if (!t.editable) {
+		// Only a transfer can be read-only. The account the user does not belong to is not sent.
+		const name = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? 'Autre compte';
+		return {
+			readOnly: {
+				amount: t.amount,
+				occurredOn: t.occurredOn,
+				note: t.note,
+				from: name(t.accountId),
+				to: name(t.toAccountId),
+				reason: NOT_EDITABLE
+			}
+		};
+	}
 	const all = await listCategories(userId, { archived: true });
 	const current = all.find((c) => c.id === t.categoryId);
 	// A category private to another member is never sent to the page, not even its id.
 	const categoryId = t.categoryId ? (current ? current.id : 'keep') : '';
 	return {
+		readOnly: null,
 		categories: all
 			.filter((c) => !c.archived || c.id === t.categoryId)
 			.map((c) => ({ id: c.id, kind: c.kind, label: c.label })),
@@ -32,7 +48,7 @@ export const load = async ({ locals, params }) => {
 			note: t.note ?? '',
 			amountText: formatInput(t.amount)
 		},
-		accounts: accounts.map((a) => ({ id: a.id, name: a.name }))
+		accounts: accounts.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name }))
 	};
 };
 
@@ -41,13 +57,13 @@ export const actions = {
 		const parsed = transactionInput.safeParse(formToObject(await request.formData()));
 		if (!parsed.success) return fail(400, { error: firstIssue(parsed.error) });
 		const result = await updateTransaction(locals.user!.id, params.id, parsed.data);
-		if (!result.ok) return fail(400, { error: result.error });
+		if (!result.ok) return fail(result.error === NOT_EDITABLE ? 403 : 400, { error: result.error });
 		redirect(303, `/?compte=${parsed.data.accountId}`);
 	},
 
 	delete: async ({ locals, params }) => {
-		if (!(await deleteTransaction(locals.user!.id, params.id)))
-			return fail(404, { error: 'Opération introuvable.' });
+		const result = await deleteTransaction(locals.user!.id, params.id);
+		if (!result.ok) return fail(result.error === NOT_EDITABLE ? 403 : 404, { error: result.error });
 		redirect(303, '/');
 	}
 };
