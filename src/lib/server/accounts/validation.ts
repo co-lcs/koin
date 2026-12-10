@@ -26,6 +26,8 @@ export const transactionInput = z
 		kind: z.enum(TRANSACTION_KINDS, 'Type d’opération inconnu.'),
 		accountId: z.uuid('Choisis un compte.'),
 		toAccountId: z.uuid().optional(),
+		/** `keep` leaves a category the editor cannot see (private to another member) in place. */
+		categoryId: z.union([z.uuid(), z.literal('keep')], 'Catégorie introuvable.').optional(),
 		amount: amount.refine((c) => c > 0, 'Le montant doit être supérieur à zéro.'),
 		occurredOn: z.string('Choisis une date.').pipe(z.iso.date('Date invalide.')),
 		note: z
@@ -51,7 +53,11 @@ export const transactionInput = z
 				});
 		}
 	})
-	.transform((t) => ({ ...t, toAccountId: t.kind === 'transfer' ? t.toAccountId! : null }));
+	.transform((t) => ({
+		...t,
+		toAccountId: t.kind === 'transfer' ? t.toAccountId! : null,
+		categoryId: t.kind === 'transfer' ? null : (t.categoryId ?? null)
+	}));
 export type TransactionInput = z.infer<typeof transactionInput>;
 
 /** First error message of a failed parse, for display. */

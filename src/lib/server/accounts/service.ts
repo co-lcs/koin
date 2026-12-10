@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { accountMembers, accounts, transactions, users } from '../db/schema.js';
+import { canAssign, listCategories } from '../categories/service.js';
 import type { AccountInput, TransactionInput } from './validation.js';
 
 /**
@@ -178,6 +179,8 @@ export type TransactionView = {
 	accountId: string;
 	toAccountId: string | null;
 	otherAccountName: string | null;
+	/** Null when there is none, or when it is private to another member. */
+	categoryLabel: string | null;
 	authorName: string;
 };
 
@@ -201,6 +204,7 @@ export async function listTransactions(
 			note: transactions.note,
 			accountId: transactions.accountId,
 			toAccountId: transactions.toAccountId,
+			categoryId: transactions.categoryId,
 			authorName: users.displayName
 		})
 		.from(transactions)
@@ -211,13 +215,17 @@ export async function listTransactions(
 
 	// Names of the other side of a transfer, only for accounts the user belongs to.
 	const mine = new Map((await listAccounts(userId, { archived: true })).map((a) => [a.id, a.name]));
-	return rows.map((r) => {
+	const visible = new Map(
+		(await listCategories(userId, { archived: true })).map((c) => [c.id, c.label])
+	);
+	return rows.map(({ categoryId, ...r }) => {
 		const incoming = r.toAccountId === accountId;
 		const other = incoming ? r.accountId : r.toAccountId;
 		return {
 			...r,
 			signed: incoming || r.kind === 'income' ? r.amount : -r.amount,
-			otherAccountName: other ? (mine.get(other) ?? 'Autre compte') : null
+			otherAccountName: other ? (mine.get(other) ?? 'Autre compte') : null,
+			categoryLabel: categoryId ? (visible.get(categoryId) ?? null) : null
 		};
 	});
 }
@@ -248,6 +256,7 @@ async function canUse(userId: string, accountIds: string[]): Promise<boolean> {
 
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
 const NOT_ALLOWED = 'Compte introuvable.';
+const NO_CATEGORY = 'Catégorie introuvable.';
 
 /** Idempotent when `input.id` is given: sending the same transaction twice creates it once. */
 export async function createTransaction(
@@ -256,12 +265,16 @@ export async function createTransaction(
 ): Promise<SaveResult> {
 	const touched = input.toAccountId ? [input.accountId, input.toAccountId] : [input.accountId];
 	if (!(await canUse(userId, touched))) return { ok: false, error: NOT_ALLOWED };
+	const { categoryId } = input;
+	if (categoryId === 'keep' || (categoryId && !(await canAssign(userId, categoryId, input.kind))))
+		return { ok: false, error: NO_CATEGORY };
 
 	const values = {
 		...(input.id ? { id: input.id } : {}),
 		accountId: input.accountId,
 		toAccountId: input.toAccountId,
 		kind: input.kind,
+		categoryId,
 		amount: input.amount,
 		occurredOn: input.occurredOn,
 		note: input.note,
@@ -289,12 +302,23 @@ export async function updateTransaction(
 	if (!current) return { ok: false, error: 'Opération introuvable.' };
 	const touched = input.toAccountId ? [input.accountId, input.toAccountId] : [input.accountId];
 	if (!(await canUse(userId, touched))) return { ok: false, error: NOT_ALLOWED };
+
+	// An unchanged category stays, even archived or private to another member. It cannot survive a
+	// change of kind, since a category is either for expenses or for income.
+	const sameKind = input.kind === current.kind;
+	let categoryId = input.categoryId;
+	if (categoryId === 'keep') categoryId = sameKind ? current.categoryId : null;
+	else if (categoryId && !(sameKind && categoryId === current.categoryId)) {
+		if (!(await canAssign(userId, categoryId, input.kind)))
+			return { ok: false, error: NO_CATEGORY };
+	}
 	await db
 		.update(transactions)
 		.set({
 			accountId: input.accountId,
 			toAccountId: input.toAccountId,
 			kind: input.kind,
+			categoryId,
 			amount: input.amount,
 			occurredOn: input.occurredOn,
 			note: input.note,

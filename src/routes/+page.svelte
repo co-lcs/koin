@@ -51,6 +51,7 @@
 						occurredOn={t.occurredOn}
 						note={t.note}
 						otherAccountName={t.otherAccountName}
+						categoryLabel={t.categoryLabel}
 						incoming={t.toAccountId === data.selectedId}
 						authorName={selected?.shared ? t.authorName : null}
 					/>

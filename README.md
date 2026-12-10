@@ -2,7 +2,7 @@
 
 Application web de gestion de budget personnel et de couple, auto-hébergée. Pensée pour être utilisée au quotidien sur téléphone (PWA, saisie hors ligne) et sur ordinateur (analyse).
 
-> Projet en construction, développé par petits incréments. État courant : authentification (incrément 1).
+> Projet en construction, développé par petits incréments. État courant : comptes, transactions et catégories (incrément 3a).
 
 ## Fonctionnalités visées
 

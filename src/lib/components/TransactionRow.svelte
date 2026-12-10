@@ -8,16 +8,27 @@
 		occurredOn: string;
 		note: string | null;
 		otherAccountName: string | null;
+		categoryLabel?: string | null;
 		/** Shown only on shared accounts. */
 		authorName?: string | null;
 		incoming?: boolean;
 	};
-	let { href, kind, signed, occurredOn, note, otherAccountName, authorName, incoming }: Props =
-		$props();
+	let {
+		href,
+		kind,
+		signed,
+		occurredOn,
+		note,
+		otherAccountName,
+		categoryLabel,
+		authorName,
+		incoming
+	}: Props = $props();
 
 	const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
 	const label = $derived(
 		note ??
+			categoryLabel ??
 			(kind === 'transfer'
 				? incoming
 					? `Virement depuis ${otherAccountName}`
@@ -27,7 +38,14 @@
 					: 'Dépense')
 	);
 	const sub = $derived(
-		[dateFmt.format(new Date(`${occurredOn}T12:00:00`)), authorName].filter(Boolean).join(' · ')
+		[
+			dateFmt.format(new Date(`${occurredOn}T12:00:00`)),
+			// Already the title when there is no note.
+			note ? categoryLabel : null,
+			authorName
+		]
+			.filter(Boolean)
+			.join(' · ')
 	);
 </script>
 

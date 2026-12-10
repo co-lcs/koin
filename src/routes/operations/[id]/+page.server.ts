@@ -7,14 +7,23 @@ import {
 	updateTransaction
 } from '#lib/server/accounts/service.js';
 import { firstIssue, formToObject, transactionInput } from '#lib/server/accounts/validation.js';
+import { listCategories } from '#lib/server/categories/service.js';
 
 export const load = async ({ locals, params }) => {
 	const userId = locals.user!.id;
 	const t = await getTransaction(userId, params.id);
 	if (!t) error(404, 'Opération introuvable');
 	const accounts = await listAccounts(userId);
+	const all = await listCategories(userId, { archived: true });
+	const current = all.find((c) => c.id === t.categoryId);
+	// A category private to another member is never sent to the page, not even its id.
+	const categoryId = t.categoryId ? (current ? current.id : 'keep') : '';
 	return {
+		categories: all
+			.filter((c) => !c.archived || c.id === t.categoryId)
+			.map((c) => ({ id: c.id, kind: c.kind, label: c.label })),
 		transaction: {
+			categoryId,
 			id: t.id,
 			kind: t.kind,
 			accountId: t.accountId,

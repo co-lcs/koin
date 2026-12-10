@@ -29,6 +29,13 @@
       "when": 1796849839095,
       "tag": "0003_flimsy_anthem",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796915650683,
+      "tag": "0004_flippant_stone_men",
+      "breakpoints": true
     }
   ]
 }
