@@ -197,3 +197,55 @@ export async function distribute(
 	}
 	return true;
 }
+
+export type YearRow = { month: string; planned: number; spent: number };
+export type YearView = {
+	budgets: Budget[];
+	key: string;
+	months: string[];
+	envelopes: { id: string; name: string; kind: 'expense' | 'savings'; rows: YearRow[] }[];
+};
+
+/**
+ * Planned and used amounts of each envelope of a budget over the 12 months ending at `month`.
+ * Archived envelopes are left out unless money moved through them in the period.
+ */
+export async function getYear(
+	userId: string,
+	month: string,
+	wanted?: string | null
+): Promise<YearView> {
+	const categories = await listCategories(userId, { archived: true });
+	const budgets = await budgetsOf(userId, categories);
+	const key = budgets.find((b) => b.key === wanted)?.key ?? userId;
+	const mine = categories.filter((c) => isEnvelope(c) && keyOf(c.memberIds) === key);
+	const months = Array.from({ length: 12 }, (_, i) => shiftMonth(month, i - 11));
+	const ids = mine.map((c) => c.id);
+	const perMonth = await Promise.all(
+		months.map(async (m) => ({
+			planned: await allocationsFor(ids, m),
+			spent: await envelopeSpending(userId, m)
+		}))
+	);
+	return {
+		budgets,
+		key,
+		months,
+		envelopes: mine.flatMap((c) => {
+			const rows = months.map((m, i) => ({
+				month: m,
+				planned: !c.archivedMonth || m < c.archivedMonth ? (perMonth[i].planned.get(c.id) ?? 0) : 0,
+				spent: perMonth[i].spent.get(c.id) ?? 0
+			}));
+			if (c.archived && rows.every((r) => r.spent === 0)) return [];
+			return [
+				{
+					id: c.id,
+					name: c.name,
+					kind: c.kind === 'savings' ? ('savings' as const) : ('expense' as const),
+					rows
+				}
+			];
+		})
+	};
+}

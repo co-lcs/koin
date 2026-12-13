@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { envelopeState, proposal, shiftMonth, type EnvelopeAmounts } from './budget.js';
+import { envelopeState, overMonths, proposal, shiftMonth, type EnvelopeAmounts } from './budget.js';
 
 const envelope = (id: string, extra: Partial<EnvelopeAmounts> = {}): EnvelopeAmounts => ({
 	id,
@@ -52,5 +52,18 @@ describe('envelopeState and months', () => {
 	it('moves across years', () => {
 		expect(shiftMonth('2026-12', 1)).toBe('2027-01');
 		expect(shiftMonth('2027-01', -1)).toBe('2026-12');
+	});
+});
+
+describe('overMonths', () => {
+	it('counts closed months over plan, ignoring the one in progress and unplanned ones', () => {
+		const rows = [
+			{ planned: 100, spent: 150 },
+			{ planned: 100, spent: 100 },
+			{ planned: 0, spent: 80 },
+			{ planned: 100, spent: 101 },
+			{ planned: 100, spent: 999 }
+		];
+		expect(overMonths(rows)).toBe(2);
 	});
 });

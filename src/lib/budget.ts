@@ -83,3 +83,15 @@ export function monthLabel(month: string): string {
 	}).format(new Date(`${month}-01T00:00:00Z`));
 	return label[0].toUpperCase() + label.slice(1);
 }
+
+/** Months over which an envelope is judged, and how many overruns make it a habit. */
+export const OFTEN_OVER_MIN = 4;
+
+/**
+ * Whether an envelope overran its plan often: in at least `OFTEN_OVER_MIN` of the closed months
+ * (the last row is the month in progress and does not count). A month without a plan is not an
+ * overrun.
+ */
+export function overMonths(rows: readonly { planned: number; spent: number }[]): number {
+	return rows.slice(0, -1).filter((r) => r.planned > 0 && r.spent > r.planned).length;
+}
