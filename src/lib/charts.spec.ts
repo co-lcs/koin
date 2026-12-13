@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaPath, barPercent, linePath, scaleSeries, yearColumns } from './charts.js';
+import { areaPath, barPercent, compareBar, linePath, scaleSeries, yearColumns } from './charts.js';
 
 const box = { width: 100, height: 50, padX: 10, padTop: 5, padBottom: 5 };
 
@@ -69,5 +69,22 @@ describe('yearColumns', () => {
 	it('survives an empty year', () => {
 		expect(yearColumns([], b)).toEqual([]);
 		expect(yearColumns([{ planned: 0, spent: 0 }], b)[0].withinHeight).toBe(0);
+	});
+});
+
+describe('compareBar', () => {
+	it('puts the overrun beyond the plan', () => {
+		const b = compareBar(50, 75, 100);
+		expect(b).toEqual({ planned: 50, within: 50, over: 25 });
+	});
+	it('stays inside the plan when under it', () => {
+		expect(compareBar(80, 20, 100)).toEqual({ planned: 80, within: 20, over: 0 });
+	});
+	it('has no overrun without a plan or for savings', () => {
+		expect(compareBar(0, 30, 100).over).toBe(0);
+		expect(compareBar(50, 75, 100, false)).toEqual({ planned: 50, within: 75, over: 0 });
+	});
+	it('survives a zero scale', () => {
+		expect(compareBar(0, 0, 0)).toEqual({ planned: 0, within: 0, over: 0 });
 	});
 });

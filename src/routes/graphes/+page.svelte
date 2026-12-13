@@ -2,6 +2,8 @@
 	import { resolve } from '$app/paths';
 	import Amount from '#lib/components/Amount.svelte';
 	import CategoryBars from '#lib/components/CategoryBars.svelte';
+	import PlannedVsActual from '#lib/components/PlannedVsActual.svelte';
+	import SankeyChart from '#lib/components/SankeyChart.svelte';
 	import EnvelopeYearChart from '#lib/components/EnvelopeYearChart.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import NetWorthChart from '#lib/components/NetWorthChart.svelte';
@@ -39,6 +41,24 @@
 		{:else}
 			<p class="muted">Total <Amount value={total} size="s" /></p>
 			<CategoryBars items={data.categories} />
+		{/if}
+	</section>
+
+	<section aria-labelledby="flows">
+		<h2 id="flows">D’où vient l’argent, où il va</h2>
+		{#if data.flows.income.length + data.flows.expenses.length + data.flows.savings.length === 0}
+			<EmptyState title="Aucun mouvement ce mois-ci" />
+		{:else}
+			<SankeyChart {...data.flows} />
+		{/if}
+	</section>
+
+	<section aria-labelledby="planned-actual">
+		<h2 id="planned-actual">Prévu et réel · {data.closed ? 'mois clos' : 'mois en cours'}</h2>
+		{#if data.monthRows.length === 0}
+			<EmptyState title="Aucune enveloppe active ce mois-ci" />
+		{:else}
+			<PlannedVsActual rows={data.monthRows} closed={data.closed} />
 		{/if}
 	</section>
 

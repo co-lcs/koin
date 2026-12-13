@@ -20,6 +20,10 @@ test('the graphs page shows net worth and the month’s spending, only for the u
 	await expect(bars).toContainText(`40,00${NBSP}€`);
 	await expect(bars).toContainText('100 %');
 
+	await expect(
+		page.getByRole('img', { name: /Flux du mois : Solde antérieur .* vers Sans catégorie/ })
+	).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Prévu et réel · mois en cours' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Enveloppes sur 12 mois' })).toBeVisible();
 	await expect(page.getByText('Aucune enveloppe', { exact: true })).toBeVisible();
 

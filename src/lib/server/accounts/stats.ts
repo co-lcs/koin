@@ -36,15 +36,23 @@ export const PRIVATE_LABEL = 'Autre catégorie';
 export const NONE_LABEL = 'Sans catégorie';
 
 /**
- * Expenses of a month on the user's accounts, by top-level category. A category the user cannot see
- * (private to another member) is merged into one line without its name.
+ * Operations of one kind in a month on the user's accounts, by top-level category. A category the
+ * user cannot see (private to another member) is merged into one line without its name. Transfers
+ * only count when they carry a category (savings), and once, from the account they leave.
  */
-export async function spendingByCategory(userId: string, month: string): Promise<CategoryTotal[]> {
+async function totalsByCategory(
+	userId: string,
+	month: string,
+	kind: 'expense' | 'income' | 'transfer',
+	noneLabel: string
+): Promise<CategoryTotal[]> {
 	const first = `${month}-01`;
 	const rows = await db.execute<{ root: string | null; total: string }>(sql`
 		select coalesce(c.parent_id, c.id) as root, sum(t.amount) as total
 		from transactions t left join categories c on c.id = t.category_id
-		where t.kind = 'expense' and t.account_id in (select account_id from account_members where user_id = ${userId})
+		where t.kind = ${kind}
+			and t.account_id in (select account_id from account_members where user_id = ${userId})
+			and (${kind} <> 'transfer' or t.category_id is not null)
 			and t.occurred_on >= ${first}::date and t.occurred_on < ${first}::date + interval '1 month'
 		group by 1`);
 	const names = new Map(
@@ -55,10 +63,23 @@ export async function spendingByCategory(userId: string, month: string): Promise
 	const merged = new Map<string, CategoryTotal>();
 	for (const r of rows) {
 		const key = r.root === null ? 'none' : names.has(r.root) ? r.root : 'private';
-		const label = key === 'none' ? NONE_LABEL : key === 'private' ? PRIVATE_LABEL : names.get(key)!;
+		const label = key === 'none' ? noneLabel : key === 'private' ? PRIVATE_LABEL : names.get(key)!;
 		const entry = merged.get(key) ?? { key, label, total: 0 };
 		entry.total += Number(r.total);
 		merged.set(key, entry);
 	}
 	return [...merged.values()].sort((a, b) => b.total - a.total);
+}
+
+export const spendingByCategory = (userId: string, month: string) =>
+	totalsByCategory(userId, month, 'expense', NONE_LABEL);
+
+/** Where the month's money came from and went, for the Sankey diagram. */
+export async function monthFlows(userId: string, month: string) {
+	const [income, expenses, savings] = await Promise.all([
+		totalsByCategory(userId, month, 'income', 'Revenus'),
+		totalsByCategory(userId, month, 'expense', NONE_LABEL),
+		totalsByCategory(userId, month, 'transfer', 'Épargne')
+	]);
+	return { income, expenses, savings };
 }

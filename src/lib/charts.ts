@@ -96,3 +96,20 @@ export function yearColumns(
 		};
 	});
 }
+
+/** Horizontal planned-versus-used bar, in percent of `max`: the used part inside the plan, and the part beyond it. */
+export function compareBar(
+	planned: number,
+	spent: number,
+	max: number,
+	countOver = true
+): { planned: number; within: number; over: number } {
+	if (max <= 0) return { planned: 0, within: 0, over: 0 };
+	const pct = (v: number) => (v / max) * 100;
+	const hasPlan = countOver && planned > 0;
+	return {
+		planned: pct(planned),
+		within: pct(hasPlan ? Math.min(spent, planned) : spent),
+		over: hasPlan ? pct(Math.max(0, spent - planned)) : 0
+	};
+}
