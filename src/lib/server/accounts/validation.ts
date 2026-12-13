@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { parseCents } from '#lib/accounts.js';
 import { RECURRENCE_UNITS } from '#lib/recurrence.js';
+import {
+	computeShares,
+	parsePercent,
+	SPLIT_MODES,
+	type Share,
+	type SplitMode
+} from '#lib/sharing.js';
 import { MAX_TAG_LENGTH, MAX_TAGS, parseTags } from '#lib/tags.js';
 import { ACCOUNT_TYPES, TRANSACTION_KINDS } from '../db/schema.js';
 
@@ -106,3 +113,62 @@ export function formToObject(data: FormData, multi: string[] = []): Record<strin
 	for (const key of multi) out[key] ??= [];
 	return out;
 }
+
+export type SplitInput = { paidBy: string; shares: Share[] };
+
+/**
+ * How an expense is split, read from the same form. Fields: `splitMode` (`none` for an expense
+ * kept to oneself), `paidBy`, `with` (people sharing equally), `value:<userId>` (percentage or
+ * euros per person). Null means not split; an error message means the form is wrong.
+ */
+export function parseSplit(
+	fields: Record<string, unknown>,
+	amount: number
+): { split: SplitInput | null } | { error: string } {
+	const mode = fields.splitMode ?? 'none';
+	if (mode === 'none') return { split: null };
+	if (!(SPLIT_MODES as readonly unknown[]).includes(mode))
+		return { error: 'Répartition inconnue.' };
+	const paidBy = z.uuid().safeParse(fields.paidBy);
+	if (!paidBy.success) return { error: 'Choisis qui a payé.' };
+
+	let entries: { userId: string; value: number }[];
+	if (mode === 'equal') {
+		const ids = z.array(z.uuid()).max(20).safeParse(fields.with);
+		if (!ids.success || ids.data.length === 0)
+			return { error: 'Choisis au moins une personne qui partage la dépense.' };
+		entries = ids.data.map((userId) => ({ userId, value: 0 }));
+	} else {
+		entries = [];
+		for (const [key, raw] of Object.entries(fields)) {
+			if (!key.startsWith('value:') || typeof raw !== 'string') continue;
+			const userId = key.slice(6);
+			if (!z.uuid().safeParse(userId).success) return { error: 'Répartition invalide.' };
+			const value = mode === 'percent' ? parsePercent(raw) : parseCents(raw);
+			if (value === null) return { error: 'Répartition invalide.' };
+			entries.push({ userId, value });
+		}
+	}
+	const shares = computeShares(amount, mode as SplitMode, entries);
+	if (!shares)
+		return {
+			error:
+				mode === 'percent'
+					? 'Les pourcentages doivent faire 100 %.'
+					: 'Les parts doivent totaliser le montant de la dépense.'
+		};
+	return { split: { paidBy: paidBy.data, shares } };
+}
+
+export const settlementInput = z
+	.object({
+		fromUserId: z.uuid('Choisis qui rembourse.'),
+		toUserId: z.uuid('Choisis qui est remboursé.'),
+		amount: amount.refine((c) => c > 0, 'Le montant doit être supérieur à zéro.'),
+		occurredOn: z.string('Choisis une date.').pipe(z.iso.date('Date invalide.'))
+	})
+	.refine((s) => s.fromUserId !== s.toUserId, {
+		path: ['toUserId'],
+		message: 'Choisis deux personnes différentes.'
+	});
+export type SettlementInput = z.infer<typeof settlementInput>;

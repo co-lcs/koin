@@ -214,6 +214,8 @@ export const transactions = pgTable(
 			.array()
 			.notNull()
 			.default(sql`'{}'::text[]`),
+		/** Who paid, for an expense split between members; null when it is not split. */
+		paidBy: uuid('paid_by').references(() => users.id, { onDelete: 'restrict' }),
 		createdBy: uuid('created_by')
 			.notNull()
 			.references(() => users.id, { onDelete: 'restrict' }),
@@ -233,6 +235,53 @@ export const transactions = pgTable(
 			'transactions_transfer_target',
 			sql`(${t.kind} = 'transfer') = (${t.toAccountId} is not null) and ${t.toAccountId} is distinct from ${t.accountId}`
 		)
+	]
+);
+
+/** What each member owes for a split expense. The amounts add up to the transaction's amount. */
+export const transactionShares = pgTable(
+	'transaction_shares',
+	{
+		transactionId: uuid('transaction_id')
+			.notNull()
+			.references(() => transactions.id, { onDelete: 'cascade' }),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		/** Integer cents, zero or more. */
+		amount: bigint('amount', { mode: 'number' }).notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.transactionId, t.userId] }),
+		check('transaction_shares_amount_nonneg', sql`${t.amount} >= 0`)
+	]
+);
+
+/** A member paying back another one. Moves no money between accounts: it only settles the debt. */
+export const settlements = pgTable(
+	'settlements',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		accountId: uuid('account_id')
+			.notNull()
+			.references(() => accounts.id, { onDelete: 'cascade' }),
+		fromUserId: uuid('from_user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		toUserId: uuid('to_user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		amount: bigint('amount', { mode: 'number' }).notNull(),
+		occurredOn: date('occurred_on', { mode: 'string' }).notNull(),
+		createdBy: uuid('created_by')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		index('settlements_account_idx').on(t.accountId),
+		check('settlements_amount_positive', sql`${t.amount} > 0`),
+		check('settlements_distinct_users', sql`${t.fromUserId} <> ${t.toUserId}`)
 	]
 );
 

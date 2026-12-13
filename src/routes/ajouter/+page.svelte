@@ -10,6 +10,7 @@
 	import Keypad from '#lib/components/Keypad.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import SplitFields from '#lib/components/SplitFields.svelte';
 	import TagInput from '#lib/components/TagInput.svelte';
 	import { frequencyLabel, UNIT_OPTIONS, type RecurrenceUnit } from '#lib/recurrence.js';
 	import type { PageProps } from './$types';
@@ -29,6 +30,7 @@
 	onMount(() => (id = crypto.randomUUID()));
 
 	const cents = $derived(parseCents(typed) ?? 0);
+	const members = $derived(data.accounts.find((a) => a.id === accountId)?.members ?? []);
 	const destinations = $derived(data.accounts.filter((a) => a.id !== accountId));
 	let categoryId = $state('');
 	let tags = $state<string[]>([]);
@@ -101,6 +103,11 @@
 					<p class="muted">Les autres membres du compte ne verront pas cette catégorie.</p>
 				{/if}
 				<p class="muted"><a href={resolve('/categories')}>Gérer les catégories</a></p>
+			{/if}
+			{#if kind === 'expense' && members.length > 1}
+				{#key accountId}
+					<SplitFields {members} {cents} me={data.me} />
+				{/key}
 			{/if}
 			<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
 			{#if kind !== 'transfer'}

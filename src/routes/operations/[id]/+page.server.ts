@@ -8,7 +8,13 @@ import {
 	NOT_EDITABLE,
 	updateTransaction
 } from '#lib/server/accounts/service.js';
-import { firstIssue, formToObject, transactionInput } from '#lib/server/accounts/validation.js';
+import {
+	firstIssue,
+	formToObject,
+	parseSplit,
+	transactionInput
+} from '#lib/server/accounts/validation.js';
+import { getSplit } from '#lib/server/sharing/service.js';
 import { listCategories } from '#lib/server/categories/service.js';
 
 export const load = async ({ locals, params }) => {
@@ -51,15 +57,26 @@ export const load = async ({ locals, params }) => {
 			tags: t.tags,
 			amountText: formatInput(t.amount)
 		},
-		accounts: accounts.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name }))
+		accounts: accounts
+			.filter((a) => !a.archived)
+			.map((a) => ({
+				id: a.id,
+				name: a.name,
+				members: a.members.map((m) => ({ id: m.id, name: m.displayName }))
+			})),
+		split: await getSplit(t.id),
+		me: userId
 	};
 };
 
 export const actions = {
 	update: async ({ request, locals, params }) => {
-		const parsed = transactionInput.safeParse(formToObject(await request.formData(), ['tags']));
+		const fields = formToObject(await request.formData(), ['tags', 'with']);
+		const parsed = transactionInput.safeParse(fields);
 		if (!parsed.success) return fail(400, { error: firstIssue(parsed.error) });
-		const result = await updateTransaction(locals.user!.id, params.id, parsed.data);
+		const split = parseSplit(fields, parsed.data.amount);
+		if ('error' in split) return fail(400, { error: split.error });
+		const result = await updateTransaction(locals.user!.id, params.id, parsed.data, split.split);
 		if (!result.ok) return fail(result.error === NOT_EDITABLE ? 403 : 400, { error: result.error });
 		redirect(303, `/?compte=${parsed.data.accountId}`);
 	},
