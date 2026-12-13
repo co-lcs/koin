@@ -20,6 +20,9 @@ test('the graphs page shows net worth and the month’s spending, only for the u
 	await expect(bars).toContainText(`40,00${NBSP}€`);
 	await expect(bars).toContainText('100 %');
 
+	await expect(page.getByRole('heading', { name: 'Enveloppes sur 12 mois' })).toBeVisible();
+	await expect(page.getByText('Aucune enveloppe', { exact: true })).toBeVisible();
+
 	// No navigation into the future, and a past month is empty.
 	await expect(page.getByRole('link', { name: 'Mois suivant' })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Mois précédent' }).click();

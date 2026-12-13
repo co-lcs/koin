@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaPath, barPercent, linePath, scaleSeries } from './charts.js';
+import { areaPath, barPercent, linePath, scaleSeries, yearColumns } from './charts.js';
 
 const box = { width: 100, height: 50, padX: 10, padTop: 5, padBottom: 5 };
 
@@ -40,5 +40,34 @@ describe('barPercent', () => {
 		expect(barPercent(1, 1000)).toBe(2);
 		expect(barPercent(0, 100)).toBe(0);
 		expect(barPercent(5, 0)).toBe(0);
+	});
+});
+
+describe('yearColumns', () => {
+	const b = { width: 120, height: 100, padX: 0, padTop: 0, padBottom: 0 };
+	it('splits the bar at the plan and marks the overrun', () => {
+		const [c] = yearColumns([{ planned: 50, spent: 100 }], b);
+		expect(c.withinHeight).toBe(50);
+		expect(c.overHeight).toBe(50);
+		expect(c.dotY).toBe(50);
+	});
+	it('keeps a bar under the plan whole, with no overrun', () => {
+		const [c] = yearColumns([{ planned: 100, spent: 40 }], b);
+		expect(c.withinHeight).toBe(40);
+		expect(c.overHeight).toBe(0);
+	});
+	it('shows no dot without a plan, and no overrun either', () => {
+		const [c] = yearColumns([{ planned: 0, spent: 30 }], b);
+		expect(c.dotY).toBeNull();
+		expect(c.overHeight).toBe(0);
+	});
+	it('does not count more than planned as an overrun for savings', () => {
+		const [c] = yearColumns([{ planned: 50, spent: 100 }], b, false);
+		expect(c.overHeight).toBe(0);
+		expect(c.withinHeight).toBe(100);
+	});
+	it('survives an empty year', () => {
+		expect(yearColumns([], b)).toEqual([]);
+		expect(yearColumns([{ planned: 0, spent: 0 }], b)[0].withinHeight).toBe(0);
 	});
 });

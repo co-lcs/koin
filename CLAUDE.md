@@ -99,7 +99,8 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 
 - Page `/graphes` : patrimoine sur 12 mois (aire SVG) et dépenses du mois par catégorie principale (barres), navigation par mois (`?mois=`, jamais dans le futur). Graphes dessinés à la main en SVG/CSS sur les jetons du thème, sans ECharts : pas de dépendance ajoutée, CSP inchangée. Géométrie pure et testée dans `src/lib/charts.ts`.
 - Requêtes dans `src/lib/server/accounts/stats.ts` : seulement les comptes de l'utilisateur ; le patrimoine exclut les comptes archivés comme l'accueil ; une catégorie privée d'un autre membre est regroupée en « Autre catégorie ».
-- Restent du design Argile : prévu/réel du mois clos, vue annuelle par enveloppe, « Dépassent souvent », Sankey.
+- Vue annuelle par enveloppe (`EnvelopeYearChart`, `getYear` dans `budget/service.ts`) : barre = dépensé, point = prévu, hachures au-dessus du prévu (jamais pour l'épargne). « Dépassent souvent » = au moins 4 mois dépassés sur les 11 clos (`overMonths`, `OFTEN_OVER_MIN`).
+- Restent du design Argile : prévu/réel du mois clos, Sankey.
 
 ## Feuille de route
 

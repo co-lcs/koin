@@ -54,3 +54,45 @@ export function barPercent(amount: number, max: number): number {
 	if (max <= 0 || amount <= 0) return 0;
 	return Math.max(2, Math.round((amount / max) * 100));
 }
+
+export type YearColumn = {
+	x: number;
+	width: number;
+	/** Bar from the baseline up to what was spent, split at the planned amount. */
+	withinTop: number;
+	withinHeight: number;
+	overTop: number;
+	overHeight: number;
+	/** Height of the planned-amount dot; null when nothing was planned. */
+	dotY: number | null;
+};
+
+/**
+ * Columns of the yearly envelope view: bar = spent, dot = planned, and the part of the bar above
+ * the plan (`overHeight`) is drawn hatched. `countOver` is false for savings, where putting more
+ * aside than planned is not an overrun.
+ */
+export function yearColumns(
+	rows: readonly { planned: number; spent: number }[],
+	box: { width: number; height: number; padX: number; padTop: number; padBottom: number },
+	countOver = true
+): YearColumn[] {
+	const max = Math.max(1, ...rows.map((r) => Math.max(r.planned, r.spent)));
+	const bottom = box.height - box.padBottom;
+	const usable = bottom - box.padTop;
+	const slot = (box.width - 2 * box.padX) / Math.max(rows.length, 1);
+	const h = (v: number) => (v / max) * usable;
+	return rows.map((r, i) => {
+		const within = countOver && r.planned > 0 ? Math.min(r.spent, r.planned) : r.spent;
+		const over = countOver && r.planned > 0 ? Math.max(0, r.spent - r.planned) : 0;
+		return {
+			x: box.padX + i * slot + slot * 0.18,
+			width: slot * 0.64,
+			withinTop: bottom - h(within),
+			withinHeight: h(within),
+			overTop: bottom - h(within + over),
+			overHeight: h(over),
+			dotY: r.planned > 0 ? bottom - h(r.planned) : null
+		};
+	});
+}

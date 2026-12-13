@@ -2,8 +2,10 @@
 	import { resolve } from '$app/paths';
 	import Amount from '#lib/components/Amount.svelte';
 	import CategoryBars from '#lib/components/CategoryBars.svelte';
+	import EnvelopeYearChart from '#lib/components/EnvelopeYearChart.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import NetWorthChart from '#lib/components/NetWorthChart.svelte';
+	import { OFTEN_OVER_MIN } from '#lib/budget.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -39,6 +41,66 @@
 			<CategoryBars items={data.categories} />
 		{/if}
 	</section>
+
+	<section aria-labelledby="by-envelope">
+		<h2 id="by-envelope">Enveloppes sur 12 mois</h2>
+		{#if data.budgets.length > 1}
+			<nav class="pills" aria-label="Budget">
+				{#each data.budgets as b (b.key)}
+					<a
+						href="{resolve('/graphes')}?mois={data.month}&budget={encodeURIComponent(b.key)}"
+						aria-current={b.key === data.budget ? 'page' : undefined}
+					>
+						{b.label}
+					</a>
+				{/each}
+			</nav>
+		{/if}
+		{#if !data.selected}
+			<EmptyState title="Aucune enveloppe">
+				<p class="muted">Crée des enveloppes pour suivre le prévu et le dépensé mois par mois.</p>
+			</EmptyState>
+		{:else}
+			{#if data.often.length > 0}
+				<div class="often">
+					<h3>Dépassent souvent</h3>
+					<p class="muted">Au moins {OFTEN_OVER_MIN} mois sur {data.oftenOf}.</p>
+					<ul>
+						{#each data.often as o (o.id)}
+							<li>
+								<a
+									href="{resolve('/graphes')}?mois={data.month}&budget={encodeURIComponent(
+										data.budget
+									)}&enveloppe={o.id}"
+								>
+									{o.name} <span class="muted">{o.over} mois</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+			<nav class="pills" aria-label="Enveloppe">
+				{#each data.envelopes as e (e.id)}
+					<a
+						href="{resolve('/graphes')}?mois={data.month}&budget={encodeURIComponent(
+							data.budget
+						)}&enveloppe={e.id}"
+						aria-current={e.id === data.selected.id ? 'page' : undefined}
+					>
+						{e.name}
+					</a>
+				{/each}
+			</nav>
+			{#key data.selected.id}
+				<EnvelopeYearChart
+					name={data.selected.name}
+					kind={data.selected.kind}
+					rows={data.selected.rows}
+				/>
+			{/key}
+		{/if}
+	</section>
 </main>
 
 <style>
@@ -62,6 +124,46 @@
 		place-items: center;
 		font-size: 1.6rem;
 		text-decoration: none;
+		color: var(--text);
+	}
+	.pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--sp-2);
+		margin: var(--sp-3) 0;
+	}
+	.pills a {
+		min-height: var(--hit);
+		display: inline-flex;
+		align-items: center;
+		padding: 0 16px;
+		border-radius: var(--r-pill);
+		border: 1.5px solid var(--line);
+		color: var(--text-2);
+		text-decoration: none;
+	}
+	.pills a[aria-current='page'] {
+		border-color: var(--accent);
+		color: var(--text);
+		font-weight: var(--fw-semi);
+	}
+	.often {
+		border: 1.5px solid var(--warn);
+		border-radius: var(--r-m);
+		padding: var(--sp-3) var(--sp-4);
+		margin-bottom: var(--sp-3);
+	}
+	.often h3 {
+		margin: 0;
+	}
+	.often ul {
+		list-style: none;
+		margin: var(--sp-2) 0 0;
+		padding: 0;
+		display: grid;
+		gap: var(--sp-2);
+	}
+	.often a {
 		color: var(--text);
 	}
 </style>
