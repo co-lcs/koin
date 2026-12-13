@@ -61,6 +61,17 @@
 		<button type="submit">Modifier</button>
 	</form>
 
+	<h2>Exporter mes opérations</h2>
+	<form method="GET" action="/export/operations.csv" data-sveltekit-reload>
+		<label>Du<input name="du" type="date" /></label>
+		<label>Au<input name="au" type="date" /></label>
+		<p class="muted">
+			Fichier CSV (tableur), tous les comptes auxquels tu as accès, comptes archivés compris. Sans
+			dates, tout l’historique.
+		</p>
+		<div><Button type="submit" size="sm">Télécharger</Button></div>
+	</form>
+
 	<h2>Sessions</h2>
 	<table>
 		<tbody>
