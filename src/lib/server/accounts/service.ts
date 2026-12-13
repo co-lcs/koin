@@ -374,3 +374,64 @@ export async function deleteTransaction(userId: string, id: string): Promise<Sav
 	await db.delete(transactions).where(eq(transactions.id, id));
 	return { ok: true, id };
 }
+
+export type ExportRow = {
+	occurredOn: string;
+	accountName: string;
+	kind: 'expense' | 'income' | 'transfer';
+	/** Signed cents seen from `accountName`: expenses and outgoing transfers are negative. */
+	signed: number;
+	categoryLabel: string | null;
+	note: string | null;
+	tags: string[];
+	toAccountName: string | null;
+	authorName: string;
+};
+
+/**
+ * Every operation of the accounts the user belongs to, archived ones included, oldest first.
+ * A transfer between two accounts of the user appears once, from the account it leaves.
+ */
+export async function exportTransactions(
+	userId: string,
+	range: { from?: string; to?: string } = {}
+): Promise<ExportRow[]> {
+	const mine = new Map((await listAccounts(userId, { archived: true })).map((a) => [a.id, a.name]));
+	if (mine.size === 0) return [];
+	const visible = new Map(
+		(await listCategories(userId, { archived: true })).map((c) => [c.id, c.label])
+	);
+	const rows = await db
+		.select({
+			occurredOn: transactions.occurredOn,
+			accountId: transactions.accountId,
+			toAccountId: transactions.toAccountId,
+			kind: transactions.kind,
+			amount: transactions.amount,
+			categoryId: transactions.categoryId,
+			note: transactions.note,
+			tags: transactions.tags,
+			authorName: users.displayName
+		})
+		.from(transactions)
+		.innerJoin(users, eq(users.id, transactions.createdBy))
+		.where(
+			and(
+				inArray(transactions.accountId, [...mine.keys()]),
+				range.from ? sql`${transactions.occurredOn} >= ${range.from}` : undefined,
+				range.to ? sql`${transactions.occurredOn} <= ${range.to}` : undefined
+			)
+		)
+		.orderBy(asc(transactions.occurredOn), asc(transactions.createdAt));
+	return rows.map((r) => ({
+		occurredOn: r.occurredOn,
+		accountName: mine.get(r.accountId)!,
+		kind: r.kind,
+		signed: r.kind === 'income' ? r.amount : -r.amount,
+		categoryLabel: r.categoryId ? (visible.get(r.categoryId) ?? null) : null,
+		note: r.note,
+		tags: r.tags,
+		toAccountName: r.toAccountId ? (mine.get(r.toAccountId) ?? 'Autre compte') : null,
+		authorName: r.authorName
+	}));
+}

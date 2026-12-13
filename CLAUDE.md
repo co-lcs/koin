@@ -95,12 +95,16 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - `spending.ts` ne doit renvoyer que des totaux : ils incluent des opérations que l'utilisateur n'a pas le droit de voir.
 - Un virement ne porte qu'une catégorie de type `savings` (vérifié par `canAssign`, pas par une contrainte en base).
 
+## Export CSV (incrément 6a)
+
+- `GET /export/operations.csv?du=&au=` : toutes les opérations des comptes de l'utilisateur (archivés compris), `;` et virgule décimale, BOM UTF-8. Construction dans `src/lib/csv.ts` ; les cellules qui commencent par `= + - @` sont préfixées d'une apostrophe (injection de formule). Requête : `exportTransactions` dans `accounts/service.ts`. Un virement entre deux comptes de l'utilisateur apparaît une fois, côté source.
+
 ## Feuille de route
 
 3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
 4. Budget par enveloppes (fait).
 5. Dépenses partagées (« qui doit quoi », remboursements).
-6. Graphes et export CSV.
+6. Graphes et export CSV : 6a export CSV (fait), 6b graphes (ECharts, pas encore installé).
 7. PWA : hors ligne, passkeys, notifications.
 
 L'ordre de 4 à 6 suit le README et reste à confirmer avant chaque incrément.
