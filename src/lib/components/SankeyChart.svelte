@@ -7,16 +7,16 @@
 
 	const box = {
 		width: 360,
-		height: 260,
-		leftX: 112,
-		rightX: 248,
-		nodeWidth: 8,
-		gap: 8,
-		minHeight: 18
+		height: 400,
+		leftX: 92,
+		rightX: 252,
+		nodeWidth: 10,
+		gap: 22,
+		minHeight: 30
 	};
 	const flows = $derived(buildFlows(income, expenses, savings));
 	const layout = $derived(layoutFlows(flows, box));
-	const short = (s: string) => (s.length > 15 ? `${s.slice(0, 14)}…` : s);
+	const short = (s: string) => (s.length > 12 ? `${s.slice(0, 11)}…` : s);
 	const colour = (n: FlowNode) =>
 		n.kind === 'income'
 			? 'var(--accent)'
@@ -41,19 +41,19 @@
 	{/each}
 	{#each layout.left as n (n.key)}
 		<rect x={box.leftX} y={n.y} width={box.nodeWidth} height={n.height} rx="2" fill={colour(n)} />
-		<text x={box.leftX - 6} y={n.y + n.height / 2 - 2} text-anchor="end" class="label">
+		<text x={box.leftX - 6} y={n.y + n.height / 2 - 1} text-anchor="end" class="label">
 			{short(n.label)}
 		</text>
-		<text x={box.leftX - 6} y={n.y + n.height / 2 + 10} text-anchor="end" class="amount">
+		<text x={box.leftX - 6} y={n.y + n.height / 2 + 12} text-anchor="end" class="amount">
 			{formatAmount(n.value)}
 		</text>
 	{/each}
 	{#each layout.right as n (n.key)}
 		<rect x={box.rightX} y={n.y} width={box.nodeWidth} height={n.height} rx="2" fill={colour(n)} />
-		<text x={box.rightX + box.nodeWidth + 6} y={n.y + n.height / 2 - 2} class="label">
+		<text x={box.rightX + box.nodeWidth + 6} y={n.y + n.height / 2 - 1} class="label">
 			{short(n.label)}
 		</text>
-		<text x={box.rightX + box.nodeWidth + 6} y={n.y + n.height / 2 + 10} class="amount">
+		<text x={box.rightX + box.nodeWidth + 6} y={n.y + n.height / 2 + 12} class="amount">
 			{formatAmount(n.value)}
 		</text>
 	{/each}
@@ -72,12 +72,12 @@
 		opacity: 0.5;
 	}
 	.label {
-		font-size: 10.5px;
+		font-size: 13px;
 		font-weight: 600;
 		fill: var(--text);
 	}
 	.amount {
-		font-size: 9.5px;
+		font-size: 11.5px;
 		fill: var(--text-2);
 	}
 </style>
