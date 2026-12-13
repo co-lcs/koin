@@ -2,7 +2,8 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { accountMembers, accounts, transactions, users } from '../db/schema.js';
 import { canAssign, listCategories } from '../categories/service.js';
-import type { AccountInput, TransactionInput } from './validation.js';
+import { normaliseSplit, writeSplit, BAD_SPLIT } from '../sharing/service.js';
+import type { AccountInput, SplitInput, TransactionInput } from './validation.js';
 
 /**
  * Every function takes the authenticated user's id and only ever touches accounts they are a member
@@ -287,13 +288,16 @@ export const NOT_EDITABLE =
 /** Idempotent when `input.id` is given: sending the same transaction twice creates it once. */
 export async function createTransaction(
 	userId: string,
-	input: TransactionInput
+	input: TransactionInput,
+	split: SplitInput | null = null
 ): Promise<SaveResult> {
 	const touched = input.toAccountId ? [input.accountId, input.toAccountId] : [input.accountId];
 	if (!(await canUse(userId, touched))) return { ok: false, error: NOT_ALLOWED };
 	const { categoryId } = input;
 	if (categoryId === 'keep' || (categoryId && !(await canAssign(userId, categoryId, input.kind))))
 		return { ok: false, error: NO_CATEGORY };
+	const kept = await normaliseSplit(input.accountId, input.kind, split);
+	if (kept === 'invalid') return { ok: false, error: BAD_SPLIT };
 
 	const values = {
 		...(input.id ? { id: input.id } : {}),
@@ -305,13 +309,18 @@ export async function createTransaction(
 		occurredOn: input.occurredOn,
 		note: input.note,
 		tags: input.tags,
+		paidBy: kept?.paidBy ?? null,
 		createdBy: userId
 	};
-	const [row] = await db
-		.insert(transactions)
-		.values(values)
-		.onConflictDoNothing({ target: transactions.id })
-		.returning({ id: transactions.id });
+	const row = await db.transaction(async (tx) => {
+		const [created] = await tx
+			.insert(transactions)
+			.values(values)
+			.onConflictDoNothing({ target: transactions.id })
+			.returning({ id: transactions.id });
+		if (created && kept) await writeSplit(tx, created.id, kept);
+		return created;
+	});
 	if (row) return { ok: true, id: row.id };
 
 	// Same id already stored: a retry by its author succeeds; anyone else learns nothing.
@@ -340,7 +349,8 @@ export async function resolveCategory(
 export async function updateTransaction(
 	userId: string,
 	id: string,
-	input: TransactionInput
+	input: TransactionInput,
+	split: SplitInput | null = null
 ): Promise<SaveResult> {
 	const current = await getTransaction(userId, id);
 	if (!current) return { ok: false, error: 'Opération introuvable.' };
@@ -350,20 +360,26 @@ export async function updateTransaction(
 
 	const categoryId = await resolveCategory(userId, input, current);
 	if (categoryId === undefined) return { ok: false, error: NO_CATEGORY };
-	await db
-		.update(transactions)
-		.set({
-			accountId: input.accountId,
-			toAccountId: input.toAccountId,
-			kind: input.kind,
-			categoryId,
-			amount: input.amount,
-			occurredOn: input.occurredOn,
-			note: input.note,
-			tags: input.tags,
-			updatedAt: new Date()
-		})
-		.where(eq(transactions.id, id));
+	const kept = await normaliseSplit(input.accountId, input.kind, split);
+	if (kept === 'invalid') return { ok: false, error: BAD_SPLIT };
+	await db.transaction(async (tx) => {
+		await tx
+			.update(transactions)
+			.set({
+				accountId: input.accountId,
+				toAccountId: input.toAccountId,
+				kind: input.kind,
+				categoryId,
+				amount: input.amount,
+				occurredOn: input.occurredOn,
+				note: input.note,
+				tags: input.tags,
+				paidBy: kept?.paidBy ?? null,
+				updatedAt: new Date()
+			})
+			.where(eq(transactions.id, id));
+		await writeSplit(tx, id, kept);
+	});
 	return { ok: true, id };
 }
 

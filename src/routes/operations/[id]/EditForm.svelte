@@ -2,9 +2,11 @@
 	import { KIND_OPTIONS } from '#lib/accounts.js';
 	import { categoryKindFor } from '#lib/categories.js';
 	import Button from '#lib/components/Button.svelte';
+	import { parseCents } from '#lib/accounts.js';
 	import Field from '#lib/components/Field.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import SplitFields from '#lib/components/SplitFields.svelte';
 	import TagInput from '#lib/components/TagInput.svelte';
 	import type { ActionData, PageData } from './$types';
 
@@ -38,6 +40,8 @@
 	});
 	// svelte-ignore state_referenced_locally
 	const accountOptions = data.accounts.map((a) => ({ value: a.id, label: a.name }));
+	const members = $derived(data.accounts.find((a) => a.id === accountId)?.members ?? []);
+	const cents = $derived(parseCents(amount) ?? 0);
 	const destinations = $derived(accountOptions.filter((a) => a.value !== accountId));
 	$effect(() => {
 		if (!destinations.some((a) => a.value === toAccountId))
@@ -66,6 +70,16 @@
 	{/if}
 	{#if kind !== 'transfer' || categoryOptions.length > 1}
 		<Select label="Catégorie" name="categoryId" bind:value={categoryId} options={categoryOptions} />
+	{/if}
+	{#if kind === 'expense' && members.length > 1}
+		{#key accountId}
+			<SplitFields
+				{members}
+				{cents}
+				me={data.me}
+				initial={accountId === t.accountId ? data.split : null}
+			/>
+		{/key}
 	{/if}
 	<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
 	{#if kind !== 'transfer'}
