@@ -95,6 +95,12 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - `spending.ts` ne doit renvoyer que des totaux : ils incluent des opérations que l'utilisateur n'a pas le droit de voir.
 - Un virement ne porte qu'une catégorie de type `savings` (vérifié par `canAssign`, pas par une contrainte en base).
 
+## Graphes (incrément 6b)
+
+- Page `/graphes` : patrimoine sur 12 mois (aire SVG) et dépenses du mois par catégorie principale (barres), navigation par mois (`?mois=`, jamais dans le futur). Graphes dessinés à la main en SVG/CSS sur les jetons du thème, sans ECharts : pas de dépendance ajoutée, CSP inchangée. Géométrie pure et testée dans `src/lib/charts.ts`.
+- Requêtes dans `src/lib/server/accounts/stats.ts` : seulement les comptes de l'utilisateur ; le patrimoine exclut les comptes archivés comme l'accueil ; une catégorie privée d'un autre membre est regroupée en « Autre catégorie ».
+- Restent du design Argile : prévu/réel du mois clos, vue annuelle par enveloppe, « Dépassent souvent », Sankey.
+
 ## Feuille de route
 
 3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
