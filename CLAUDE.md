@@ -103,12 +103,20 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Le type `settlement` n'est pas dans `FORM_KINDS` (`validation.ts`) : il a son propre formulaire et ne se modifie pas.
 - Tests e2e : deux comptes de test ne doivent pas partager de nom affiché (l'adresse en découle). Attendre `networkidle` avant de cocher une case liée à un état (`bind:group`), sinon l'hydratation la décoche.
 
+## Graphes et export (incrément 6)
+
+- Modèle et raisons : `docs/adr/0014-graphes-et-export.md`. Page `/graphes`, composants dans `src/lib/components/charts/` (LayerChart, `Sankey` s'importe depuis `layerchart/graph`), thème dans `src/lib/styles/charts.css`, calculs purs testés dans `src/lib/reports.ts` et `src/lib/csv.ts`.
+- Requêtes : `src/lib/server/accounts/reports.ts` et `export.ts` (comme `spending.ts` : totaux seulement, jamais une catégorie invisible nommée). Prévu vs réel : `budgetSeries` dans `src/lib/server/budget/service.ts`.
+- `GET /export` produit un CSV pour tableur français ; toute cellule de texte saisie par un utilisateur doit passer par `csvCell` (protection contre l'injection de formules). Seuls les montants formatés par le code utilisent `raw()`.
+- `layerchart` est figé sur une version assez ancienne pour passer la règle d'âge minimum de pnpm : ne pas ajouter d'exclusion `minimumReleaseAgeExclude` pour la mettre à jour, attendre.
+- Axe du temps d'un graphe : utiliser des positions (0…n-1) avec des libellés de mois, pas une échelle de temps (décalage de fuseau).
+
 ## Feuille de route
 
 3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
 4. Budget par enveloppes (fait).
 5. Dépenses partagées (« qui doit quoi », remboursements) (fait).
-6. Graphes et export CSV.
+6. Graphes et export CSV (fait).
 7. PWA : hors ligne, passkeys, notifications.
 
 L'ordre de 4 à 6 suit le README et reste à confirmer avant chaque incrément.

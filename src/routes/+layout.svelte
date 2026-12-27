@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '#lib/styles/fonts.css';
 	import '#lib/styles/tokens.css';
+	import '#lib/styles/charts.css';
 	import './layout.css';
 	import { resolve } from '$app/paths';
 	import favicon from '#lib/assets/favicon.svg';

@@ -197,3 +197,21 @@ export async function distribute(
 	}
 	return true;
 }
+
+/** Planned against spent, summed over the expense envelopes of a budget, for each month. */
+export async function budgetSeries(userId: string, months: string[], wanted?: string | null) {
+	const views = await Promise.all(months.map((m) => getBudget(userId, m, wanted)));
+	const first = views[0];
+	return {
+		budgets: first?.budgets ?? [],
+		key: first?.key ?? userId,
+		series: views.map((v) => {
+			const expense = v.envelopes.filter((e) => e.kind === 'expense');
+			return {
+				month: v.month,
+				planned: expense.reduce((sum, e) => sum + e.allocated, 0),
+				spent: expense.reduce((sum, e) => sum + e.spent, 0)
+			};
+		})
+	};
+}

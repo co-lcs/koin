@@ -1,0 +1,18 @@
+/*
+  Charts (LayerChart) take their colours from the Argile tokens, so they follow the four themes.
+  Series use --s1…--s5; "Autres" and secondary elements use the neutral text colours.
+*/
+@import 'layerchart/core.css';
+
+.lc-root-container,
+/* portaled tooltips render outside `.lc-root-container` */
+.lc-tooltip-root {
+	--color-primary: var(--accent);
+	--color-surface-100: var(--surface);
+	--color-surface-200: var(--surface-2);
+	--color-surface-300: var(--line);
+	--color-surface-content: var(--text);
+	font-family: var(--font-ui);
+	font-size: var(--fs-caption);
+	color: var(--text-2);
+}
