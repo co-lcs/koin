@@ -4,6 +4,7 @@
 	import AccountForm from '#lib/components/AccountForm.svelte';
 	import Amount from '#lib/components/Amount.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import DebtList from '#lib/components/DebtList.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -20,6 +21,7 @@
 		{#if a.shared}· partagé avec {a.members.map((m) => m.displayName).join(', ')}{/if}
 	</p>
 	<Amount value={a.balance} size="xl" />
+	{#if a.shared}<DebtList debts={data.debts} />{/if}
 
 	{#if a.isOwner}
 		<h2>Modifier</h2>
@@ -28,11 +30,13 @@
 				action="?/update"
 				submitLabel="Enregistrer"
 				users={data.users}
+				self={data.user!}
 				values={{
 					name: a.name,
 					type: a.type,
 					initialBalance: a.initialBalance,
-					memberIds: a.members.map((m) => m.id)
+					memberIds: a.members.filter((m) => m.id !== data.user!.id).map((m) => m.id),
+					percents: Object.fromEntries(a.members.map((m) => [m.id, m.percent]))
 				}}
 				error={form?.error}
 			/>

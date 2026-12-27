@@ -24,6 +24,10 @@
 	let note = $state(t.note);
 	let tags = $state([...t.tags]);
 	let categoryId = $state(t.categoryId);
+	let split = $state(t.split);
+	const isSharedAccount = $derived(
+		(data.accounts.find((a) => a.id === accountId)?.memberCount ?? 0) > 1
+	);
 	const categoryOptions = $derived([
 		{ value: '', label: 'Sans catégorie' },
 		...(t.categoryId === 'keep' && kind === t.kind
@@ -66,6 +70,17 @@
 	{/if}
 	{#if kind !== 'transfer' || categoryOptions.length > 1}
 		<Select label="Catégorie" name="categoryId" bind:value={categoryId} options={categoryOptions} />
+	{/if}
+	{#if kind === 'expense' && isSharedAccount}
+		<Select
+			label="Répartition"
+			name="split"
+			bind:value={split}
+			options={[
+				{ value: 'shared', label: 'Partagée entre les membres' },
+				{ value: 'solo', label: 'Pour moi seul(e)' }
+			]}
+		/>
 	{/if}
 	<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
 	{#if kind !== 'transfer'}

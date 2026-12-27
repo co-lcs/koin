@@ -13,6 +13,7 @@
 		action="?/create"
 		submitLabel="Créer le compte"
 		users={data.users}
+		self={data.user!}
 		error={form?.error}
 	/>
 </main>

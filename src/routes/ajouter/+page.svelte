@@ -30,6 +30,10 @@
 
 	const cents = $derived(parseCents(typed) ?? 0);
 	const destinations = $derived(data.accounts.filter((a) => a.id !== accountId));
+	let split = $state('shared');
+	const isSharedAccount = $derived(
+		(data.accounts.find((a) => a.id === accountId)?.memberIds.length ?? 0) > 1
+	);
 	let categoryId = $state('');
 	let tags = $state<string[]>([]);
 	let repeat = $state('');
@@ -101,6 +105,17 @@
 					<p class="muted">Les autres membres du compte ne verront pas cette catégorie.</p>
 				{/if}
 				<p class="muted"><a href={resolve('/categories')}>Gérer les catégories</a></p>
+			{/if}
+			{#if kind === 'expense' && isSharedAccount}
+				<Select
+					label="Répartition"
+					name="split"
+					bind:value={split}
+					options={[
+						{ value: 'shared', label: 'Partagée entre les membres' },
+						{ value: 'solo', label: 'Pour moi seul(e)' }
+					]}
+				/>
 			{/if}
 			<Field label="Note (facultatif)" name="note" bind:value={note} maxlength={200} />
 			{#if kind !== 'transfer'}

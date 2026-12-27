@@ -3,6 +3,7 @@
 	import AccountCard from '#lib/components/AccountCard.svelte';
 	import Amount from '#lib/components/Amount.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import DebtList from '#lib/components/DebtList.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import TransactionRow from '#lib/components/TransactionRow.svelte';
 	import type { PageProps } from './$types';
@@ -36,6 +37,8 @@
 			{/each}
 		</div>
 
+		<DebtList debts={data.debts} />
+
 		<h2>Dernières opérations{selected ? ` · ${selected.name}` : ''}</h2>
 		{#if data.transactions.length === 0}
 			<EmptyState title="Aucune opération sur ce compte">
@@ -51,6 +54,7 @@
 						occurredOn={t.occurredOn}
 						note={t.note}
 						otherAccountName={t.otherAccountName}
+						counterpartyName={t.counterpartyName}
 						categoryLabel={t.categoryLabel}
 						tags={t.tags}
 						incoming={t.toAccountId === data.selectedId}

@@ -13,6 +13,7 @@ import {
 	resolveCategory,
 	type SaveResult
 } from './service.js';
+import { writeShares } from './shares.js';
 import type { ScheduleInput, TransactionInput } from './validation.js';
 
 type Row = typeof recurrences.$inferSelect;
@@ -58,18 +59,29 @@ async function generateOne(id: string, today: string): Promise<void> {
 		const suspended = await isSuspended(tx, row);
 		let { nextIndex, nextOn } = row;
 		while (isDue({ nextOn, endOn: row.endOn }, today)) {
-			if (!suspended)
-				await tx.insert(transactions).values({
+			if (!suspended) {
+				const [created] = await tx
+					.insert(transactions)
+					.values({
+						accountId: row.accountId,
+						toAccountId: row.toAccountId,
+						kind: row.kind,
+						categoryId: row.categoryId,
+						amount: row.amount,
+						occurredOn: nextOn,
+						note: row.note,
+						tags: row.tags,
+						createdBy: row.createdBy
+					})
+					.returning({ id: transactions.id });
+				await writeShares(tx, {
+					id: created.id,
 					accountId: row.accountId,
-					toAccountId: row.toAccountId,
 					kind: row.kind,
-					categoryId: row.categoryId,
 					amount: row.amount,
-					occurredOn: nextOn,
-					note: row.note,
-					tags: row.tags,
-					createdBy: row.createdBy
+					solo: row.solo
 				});
+			}
 			nextOn = occurrence(row, ++nextIndex);
 		}
 		await tx.update(recurrences).set({ nextIndex, nextOn }).where(eq(recurrences.id, id));
@@ -130,6 +142,7 @@ export async function createRecurrence(
 			amount: input.amount,
 			note: input.note,
 			tags: input.tags,
+			solo: input.solo,
 			nextIndex: next.index,
 			nextOn: next.date,
 			endOn: schedule.endOn ?? null,

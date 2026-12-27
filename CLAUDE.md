@@ -95,11 +95,19 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - `spending.ts` ne doit renvoyer que des totaux : ils incluent des opérations que l'utilisateur n'a pas le droit de voir.
 - Un virement ne porte qu'une catégorie de type `savings` (vérifié par `canAssign`, pas par une contrainte en base).
 
+## Dépenses partagées (incrément 5)
+
+- Modèle et raisons : `docs/adr/0013-depenses-partagees.md`. Calculs purs et testés dans `src/lib/shares.ts`, code serveur dans `src/lib/server/accounts/shares.ts` (`writeShares`, `listDebts`), remboursement dans `service.ts` (`createSettlement`), page `/rembourser`.
+- Toute création ou modification d'une dépense, y compris par une récurrence, doit passer par `writeShares` : sans lui, la dette et les enveloppes ne voient pas la répartition.
+- `shares.ts` et `spending.ts` ne renvoient que des totaux : ils incluent des opérations que l'utilisateur n'a pas le droit de voir.
+- Le type `settlement` n'est pas dans `FORM_KINDS` (`validation.ts`) : il a son propre formulaire et ne se modifie pas.
+- Tests e2e : deux comptes de test ne doivent pas partager de nom affiché (l'adresse en découle). Attendre `networkidle` avant de cocher une case liée à un état (`bind:group`), sinon l'hydratation la décoche.
+
 ## Feuille de route
 
 3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
 4. Budget par enveloppes (fait).
-5. Dépenses partagées (« qui doit quoi », remboursements).
+5. Dépenses partagées (« qui doit quoi », remboursements) (fait).
 6. Graphes et export CSV.
 7. PWA : hors ligne, passkeys, notifications.
 

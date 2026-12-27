@@ -114,7 +114,7 @@ export const ACCOUNT_TYPES = ['checking', 'savings', 'cash', 'card', 'investment
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 export const accountType = pgEnum('account_type', ACCOUNT_TYPES);
 
-export const TRANSACTION_KINDS = ['expense', 'income', 'transfer'] as const;
+export const TRANSACTION_KINDS = ['expense', 'income', 'transfer', 'settlement'] as const;
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
 export const transactionKind = pgEnum('transaction_kind', TRANSACTION_KINDS);
 
@@ -142,11 +142,17 @@ export const accountMembers = pgTable(
 			.references(() => accounts.id, { onDelete: 'cascade' }),
 		userId: uuid('user_id')
 			.notNull()
-			.references(() => users.id, { onDelete: 'cascade' })
+			.references(() => users.id, { onDelete: 'cascade' }),
+		/** Whole percent of shared expenses borne by this member. Null on every row = equal shares. */
+		sharePercent: integer('share_percent')
 	},
 	(t) => [
 		primaryKey({ columns: [t.accountId, t.userId] }),
-		index('account_members_user_idx').on(t.userId)
+		index('account_members_user_idx').on(t.userId),
+		check(
+			'account_members_share_percent',
+			sql`${t.sharePercent} is null or ${t.sharePercent} between 0 and 100`
+		)
 	]
 );
 
@@ -214,6 +220,8 @@ export const transactions = pgTable(
 			.array()
 			.notNull()
 			.default(sql`'{}'::text[]`),
+		/** Settlement only: the member who receives the money (the author is the one who pays). */
+		counterpartyId: uuid('counterparty_id').references(() => users.id, { onDelete: 'restrict' }),
 		createdBy: uuid('created_by')
 			.notNull()
 			.references(() => users.id, { onDelete: 'restrict' }),
@@ -230,9 +238,37 @@ export const transactions = pgTable(
 		),
 		check('transactions_amount_positive', sql`${t.amount} > 0`),
 		check(
+			'transactions_settlement_shape',
+			sql`(${t.kind} = 'settlement') = (${t.counterpartyId} is not null)
+				and (${t.kind} <> 'settlement' or (cardinality(${t.tags}) = 0 and ${t.categoryId} is null))`
+		),
+		check(
 			'transactions_transfer_target',
 			sql`(${t.kind} = 'transfer') = (${t.toAccountId} is not null) and ${t.toAccountId} is distinct from ${t.accountId}`
 		)
+	]
+);
+
+/**
+ * Who bears what in a shared expense, frozen when the expense is saved: changing the percentages
+ * of an account later does not rewrite history. No rows = nothing to split (personal expense, or
+ * an account with a single member). The payer is the author of the transaction.
+ */
+export const transactionShares = pgTable(
+	'transaction_shares',
+	{
+		transactionId: uuid('transaction_id')
+			.notNull()
+			.references(() => transactions.id, { onDelete: 'cascade' }),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		amount: bigint('amount', { mode: 'number' }).notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.transactionId, t.userId] }),
+		index('transaction_shares_user_idx').on(t.userId),
+		check('transaction_shares_amount', sql`${t.amount} >= 0`)
 	]
 );
 
@@ -256,6 +292,8 @@ export const recurrences = pgTable(
 			.array()
 			.notNull()
 			.default(sql`'{}'::text[]`),
+		/** Expense borne by the payer alone, even on a shared account. */
+		solo: boolean('solo').notNull().default(false),
 		unit: recurrenceUnit('unit').notNull(),
 		every: integer('every').notNull().default(1),
 		/** Occurrences are counted from this date (see `occurrence`). */
