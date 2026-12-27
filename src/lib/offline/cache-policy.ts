@@ -10,7 +10,8 @@ const READABLE_PAGES = ['/', '/comptes', '/enveloppes', '/ajouter'] as const;
 const DATA_SUFFIX = '/__data.json';
 
 /** Signing in or out changes who the cached pages belong to. */
-const SESSION_PATHS = ['/login', '/logout'] as const;
+// A passkey sign-in has its own endpoint: it must empty the cache like a password one.
+const SESSION_PATHS = ['/login', '/login/passkey/verify', '/logout'] as const;
 
 /** The path of a page, without the data suffix and without a trailing slash (but "/" stays). */
 function pageOf(pathname: string): string {

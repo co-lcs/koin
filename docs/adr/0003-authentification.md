@@ -1,6 +1,6 @@
 # ADR 0003 — Authentification
 
-**Statut :** accepté. Incrément 1 : mot de passe, TOTP, codes de secours, sessions. Les passkeys (WebAuthn) arrivent avec la PWA (incrément 7).
+**Statut :** accepté. Incrément 1 : mot de passe, TOTP, codes de secours, sessions. Passkeys (WebAuthn) : incrément 7b, voir `0016-passkeys.md`.
 
 ## Décisions
 

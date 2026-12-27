@@ -70,6 +70,8 @@ describe('endsSession', () => {
 	it('is true for a sign-in or sign-out, only when posted', () => {
 		expect(endsSession({ method: 'POST', url: url('/login').href })).toBe(true);
 		expect(endsSession({ method: 'POST', url: url('/logout').href })).toBe(true);
+		expect(endsSession({ method: 'POST', url: url('/login/passkey/verify').href })).toBe(true);
+		expect(endsSession({ method: 'POST', url: url('/login/passkey/options').href })).toBe(false);
 		expect(endsSession(get('/login'))).toBe(false);
 		expect(endsSession({ method: 'POST', url: url('/ajouter').href })).toBe(false);
 	});

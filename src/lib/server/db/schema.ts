@@ -101,6 +101,39 @@ export const backupCodes = pgTable(
 	(t) => [unique('backup_codes_user_hash').on(t.userId, t.codeHash)]
 );
 
+/** One row per device a user can sign in with (WebAuthn). The public key is not a secret. */
+export const passkeys = pgTable(
+	'passkeys',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		/** base64url, as the browser sends it. */
+		credentialId: text('credential_id').notNull().unique(),
+		/** base64url COSE public key. */
+		publicKey: text('public_key').notNull(),
+		counter: bigint('counter', { mode: 'number' }).notNull().default(0),
+		transports: text('transports').array(),
+		name: text('name').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		lastUsedAt: timestamp('last_used_at', { withTimezone: true })
+	},
+	(t) => [index('passkeys_user_idx').on(t.userId)]
+);
+
+export const challengePurpose = pgEnum('webauthn_challenge_purpose', ['register', 'login']);
+
+/** Single-use, short-lived challenges of WebAuthn ceremonies (survive a restart, refuse replays). */
+export const webauthnChallenges = pgTable('webauthn_challenges', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	purpose: challengePurpose('purpose').notNull(),
+	/** Set for a registration (the signed-in user); null for a sign-in. */
+	userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+	challenge: text('challenge').notNull(),
+	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+});
+
 /** Security events only. Never store passwords, tokens, codes, emails or IP addresses here. */
 export const auditLog = pgTable('audit_log', {
 	id: bigserial('id', { mode: 'number' }).primaryKey(),

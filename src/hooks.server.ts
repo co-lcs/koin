@@ -3,6 +3,7 @@ import { sequence } from '@sveltejs/kit/hooks';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { generateDue } from '#lib/server/accounts/recurrences.js';
 import { SESSION_COOKIE, secureCookies } from '#lib/server/auth/config.js';
+import { purgeExpiredChallenges } from '#lib/server/auth/passkeys.js';
 import { clearSessionCookie, loadSession, purgeExpiredSessions } from '#lib/server/auth/session.js';
 import { runMigrations } from '#lib/server/db/index.js';
 import { logger } from '#lib/server/logger.js';
@@ -15,13 +16,16 @@ export const init: ServerInit = async () => {
 		await purgeExpiredSessions().catch((e) =>
 			logger.error({ err: String(e) }, 'session purge failed')
 		);
+		await purgeExpiredChallenges().catch((e) =>
+			logger.error({ err: String(e) }, 'challenge purge failed')
+		);
 		await generateDue();
 	};
 	await hourly();
 	setInterval(hourly, 60 * 60 * 1000).unref();
 };
 
-const PUBLIC_PREFIXES = ['/invite/', '/reset/'];
+const PUBLIC_PREFIXES = ['/invite/', '/reset/', '/login/passkey/'];
 const PUBLIC_PATHS = new Set(['/login', '/healthz']);
 
 const authenticate: Handle = async ({ event, resolve }) => {
