@@ -57,7 +57,7 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Thème par utilisateur : colonne `users.theme` (null = suit le système), posée côté serveur sur `<html data-theme>` par `hooks.server.ts` (`%theme%` dans `app.html`), choisie dans `/account`.
 - Composants dans `src/lib/components/` : `Amount`, `Icon`, `Button`, `Field`, `Segmented`, `Sheet` (`<dialog>` natif), `SyncStatus`, `BottomNav` (bouton « + » central), `SideNav` (≥ 900 px). Format des montants : `src/lib/format.ts` (centimes entiers, « − » typographique).
 - Piège : les données du layout (`data.user`) ne sont pas rechargées par une navigation côté client après une action ; un lien qui suit un changement d'état de l'utilisateur (ex. fin de la configuration 2FA) doit recharger la page (`data-sveltekit-reload`).
-- Pages `/enveloppes`, `/graphes`, `/comptes`, `/ajouter` : espaces réservés jusqu'aux incréments suivants (depuis, seul `/graphes` le reste).
+- Pages `/enveloppes`, `/graphes`, `/comptes`, `/ajouter` : espaces réservés jusqu'aux incréments suivants.
 
 ## Comptes et transactions (incrément 2b)
 
@@ -128,7 +128,8 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - `rpID` dérive de `ORIGIN` : changer de domaine invalide toutes les passkeys.
 - Une connexion par passkey doit vider le cache du service worker comme `/login` : `endsSession` connaît `/login/passkey/verify`.
 - Ne jamais renvoyer `credential_id` ni `public_key` à une page (`listPasskeys` ne sélectionne que le nom et les dates).
-- Tests e2e : authentificateur virtuel Chromium (CDP `WebAuthn`), voir `e2e/passkeys.test.ts`.
+- Tests e2e : authentificateur virtuel Chromium (CDP `WebAuthn`), voir `e2e/passkeys.test.ts` et `e2e/passkeys-admin.test.ts` (désactivation et réinitialisation par l'admin).
+- Tests e2e TOTP : ne jamais recalculer un code « du pas suivant » pour un rejeu, la frontière de 30 s peut être franchie ; réutiliser le code déjà envoyé.
 
 ## Notifications push (incrément 7c)
 
@@ -153,6 +154,8 @@ L'ordre de 4 à 6 suit le README et reste à confirmer avant chaque incrément.
 
 ## État
 
-Incréments 0 (fondations) et 1 (authentification) terminés, déployés et exposés en HTTPS via le tunnel Cloudflare. Design « Argile » choisi (dossier `koin-design`, hors dépôt). Incrément 2 en trois PR : 2a socle d'interface (fait), 2b comptes et transactions (fait), 2c dump SQL chiffré quotidien (fait).
+Tous les incréments de la feuille de route (0 à 7c) sont terminés et fusionnés dans `main`. Migrations jusqu'à `0010`. Design « Argile » ; les pages d'authentification et d'administration gardent encore leur style provisoire (restyle prévu en 8b).
 
-À traiter avant ou pendant l'incrément 2 : passer en revue les PR Dependabot, inclure le conteneur dans la sauvegarde nocturne de l'hôte (elle couvre `data/backups/`), copie hors site (reportée).
+Incrément 8 : 8a dette de tests (e2e passkey pour utilisateur désactivé et réinitialisation par l'admin, test de rejeu TOTP rendu déterministe), 8b restyle des pages d'authentification et d'administration.
+
+Reste ouvert : copie hors site de la sauvegarde, inclusion du conteneur de sauvegarde dans la sauvegarde de l'hôte, surveillance et procédure de mise à jour, pistes fonctionnelles (import CSV, invitations par email, file de réessai push, alerte de solde bas). Pas d'e2e du gestionnaire `push` du service worker (voir ADR 0017).

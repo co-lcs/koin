@@ -31,6 +31,9 @@ function adminInviteLink(): string {
 
 /** Code for the step after the current one: always newer than the one used at enrolment. */
 const nextCode = () => codeForStep(secret, stepAt(Date.now()) + 1);
+// The code accepted at login, kept so the replay test sends exactly that code: calling
+// nextCode() again could cross a 30 s boundary and produce a new, valid one.
+let usedCode = '';
 
 async function login(page: Page, email: string, password: string) {
 	await page.goto('/login');
@@ -96,7 +99,8 @@ test.describe.serial('authentication', () => {
 		await page.getByRole('button', { name: 'Valider' }).click();
 		await expect(page.getByText('Code incorrect')).toBeVisible();
 
-		await page.getByLabel('Code').fill(nextCode());
+		usedCode = nextCode();
+		await page.getByLabel('Code').fill(usedCode);
 		await page.getByRole('button', { name: 'Valider' }).click();
 		await expect(page).toHaveURL(/\/$/);
 		await expect(page.getByRole('link', { name: 'Utilisateurs' })).toBeVisible();
@@ -104,7 +108,7 @@ test.describe.serial('authentication', () => {
 
 	test('a TOTP code cannot be replayed', async ({ page }) => {
 		await login(page, adminEmail, PASSWORD);
-		await page.getByLabel('Code').fill(nextCode());
+		await page.getByLabel('Code').fill(usedCode);
 		await page.getByRole('button', { name: 'Valider' }).click();
 		await expect(page.getByText('Code incorrect')).toBeVisible();
 	});
