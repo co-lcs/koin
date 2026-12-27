@@ -29,6 +29,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/node": "^26.6.11",
 		"@types/qrcode": "^1.5.6",
+		"@types/web-push": "^3.6.4",
 		"drizzle-kit": "^0.31.11",
 		"eslint": "^10.16.0",
 		"eslint-config-prettier": "^10.2.0",
@@ -54,6 +55,7 @@
 		"pino": "^10.4.0",
 		"postgres": "^4.2.0",
 		"qrcode": "^1.5.4",
+		"web-push": "^4.0.0",
 		"zod": "^4.6.7"
 	},
 	"engines": {

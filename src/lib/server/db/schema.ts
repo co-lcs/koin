@@ -134,6 +134,51 @@ export const webauthnChallenges = pgTable('webauthn_challenges', {
 	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
 });
 
+/** One row per browser that agreed to receive notifications. The endpoint acts as a sending right: never log it. */
+export const pushSubscriptions = pgTable(
+	'push_subscriptions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		endpoint: text('endpoint').notNull().unique(),
+		p256dh: text('p256dh').notNull(),
+		auth: text('auth').notNull(),
+		/** "Chrome · Linux": lets the person recognise the device. */
+		label: text('label').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+		/** Consecutive failed sends; the subscription is dropped past a limit. */
+		failures: integer('failures').notNull().default(0)
+	},
+	(t) => [index('push_subscriptions_user_idx').on(t.userId)]
+);
+
+/** No row means every alert is on. */
+export const notificationSettings = pgTable('notification_settings', {
+	userId: uuid('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	envelopeOver: boolean('envelope_over').notNull().default(true),
+	partnerActivity: boolean('partner_activity').notNull().default(true),
+	recurrenceCreated: boolean('recurrence_created').notNull().default(true)
+});
+
+/** Alerts already sent, so that each is sent once (for example one per envelope and month). */
+export const notificationLog = pgTable(
+	'notification_log',
+	{
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		kind: text('kind').notNull(),
+		key: text('key').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.kind, t.key] })]
+);
+
 /** Security events only. Never store passwords, tokens, codes, emails or IP addresses here. */
 export const auditLog = pgTable('audit_log', {
 	id: bigserial('id', { mode: 'number' }).primaryKey(),

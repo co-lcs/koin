@@ -130,13 +130,24 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - Ne jamais renvoyer `credential_id` ni `public_key` à une page (`listPasskeys` ne sélectionne que le nom et les dates).
 - Tests e2e : authentificateur virtuel Chromium (CDP `WebAuthn`), voir `e2e/passkeys.test.ts`.
 
+## Notifications push (incrément 7c)
+
+- Modèle et raisons : `docs/adr/0017-notifications.md`. Code serveur : `src/lib/server/notifications/` (`service` : appareils, préférences, envoi ; `triggers` : qui est prévenu de quoi), pur et testé dans `src/lib/push.ts`, navigateur dans `src/lib/push-client.ts`, réception dans le service worker.
+- Facultatif : sans `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` (`node scripts/make-vapid-keys.mjs`), la section « Notifications » est masquée et rien n'est envoyé.
+- Les services d'accès aux opérations n'importent pas les notifications : ils annoncent (`emitTransactionSaved`, `src/lib/server/events.ts`) et `triggers.ts` écoute. Tout nouveau chemin qui crée une opération doit émettre l'événement, après la validation de la transaction.
+- **SSRF** : le serveur écrit à l'adresse donnée par le navigateur. `isAllowedEndpoint` n'accepte que les services de push connus ; ne jamais l'élargir. `PUSH_EXTRA_HOSTS` sert aux tests seulement.
+- Une notification ne cite que ce que son destinataire voit : dépense partagée = auteur, montant, note (jamais catégorie ni compte) ; enveloppe = ses membres. Ne jamais journaliser l'adresse d'abonnement (droit d'envoi) ni le contenu.
+- `web-push` 4 écrit toujours en TLS et exige un sujet VAPID en https (`vapidSubject`). Ses types viennent de `@types/web-push`.
+- Tests e2e : `e2e/notifications.test.ts` (un faux service de push en https, certificat autosigné créé par `playwright.config.ts` avec `openssl`). Le gestionnaire `push` du service worker n'a pas de test e2e (permission de notification refusée en navigateur de test) : sa logique est dans `parsePayload`, testée en unitaire.
+- Déconnexion : le service worker supprime l'abonnement du navigateur ; la ligne côté serveur disparaît à l'envoi suivant (réponse 410).
+
 ## Feuille de route
 
 3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
 4. Budget par enveloppes (fait).
 5. Dépenses partagées (« qui doit quoi », remboursements) (fait).
 6. Graphes et export CSV (fait).
-7. PWA : 7a hors ligne et installation (fait), 7b passkeys (fait), 7c notifications.
+7. PWA : 7a hors ligne et installation (fait), 7b passkeys (fait), 7c notifications (fait).
 
 L'ordre de 4 à 6 suit le README et reste à confirmer avant chaque incrément.
 

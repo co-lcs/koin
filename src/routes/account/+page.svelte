@@ -7,6 +7,14 @@
 	import { invalidateAll } from '$app/navigation';
 	import { addPasskey, passkeysSupported } from '#lib/passkey-client.js';
 	import { MAX_PASSKEYS } from '#lib/passkey.js';
+	import { ALERT_KINDS, ALERT_LABELS } from '#lib/push.js';
+	import {
+		dropLocalSubscription,
+		enablePush,
+		needsInstall,
+		pushSupported,
+		thisDeviceHash
+	} from '#lib/push-client.js';
 	let { data, form }: PageProps = $props();
 	let theme = $derived(data.theme ?? '');
 	// Live preview, and keeps <html> right after a save (the server rendered it with the old value).
@@ -18,7 +26,37 @@
 	let passkeyName = $state('');
 	let passkeyBusy = $state(false);
 	let passkeyMessage = $state<{ error?: string; done?: string }>({});
-	onMount(() => (supported = passkeysSupported()));
+	let pushOk = $state(false);
+	let installFirst = $state(false);
+	let thisDevice = $state<string | null>(null);
+	let pushBusy = $state(false);
+	let pushError = $state('');
+	const subscribedHere = $derived(
+		thisDevice !== null && data.push.devices.some((d) => d.hash === thisDevice)
+	);
+	onMount(async () => {
+		supported = passkeysSupported();
+		pushOk = pushSupported();
+		installFirst = pushOk && needsInstall();
+		if (pushOk && !installFirst) thisDevice = await thisDeviceHash().catch(() => null);
+	});
+
+	async function turnOn() {
+		pushBusy = true;
+		pushError = (await enablePush(data.push.publicKey)) ?? '';
+		if (!pushError) {
+			thisDevice = await thisDeviceHash();
+			await invalidateAll();
+		}
+		pushBusy = false;
+	}
+	async function turnOff(hash: string) {
+		// The server row is removed by the form; this drops the browser's own subscription.
+		if (hash === thisDevice) {
+			await dropLocalSubscription();
+			thisDevice = null;
+		}
+	}
 
 	async function createPasskey() {
 		passkeyBusy = true;
@@ -142,6 +180,81 @@
 		<p class="muted">Ce navigateur ne gère pas les passkeys.</p>
 	{/if}
 
+	{#if data.push.enabled}
+		<h2>Notifications</h2>
+		<p class="muted">
+			Une notification peut afficher des montants sur l’écran verrouillé de l’appareil. Désactive un
+			type d’alerte ou l’appareil si tu ne le souhaites pas.
+		</p>
+		{#if installFirst}
+			<p class="notice">
+				Sur iPhone et iPad, ajoute d’abord Koin à l’écran d’accueil (Partager, puis « Sur l’écran
+				d’accueil ») et ouvre-le depuis là pour activer les notifications.
+			</p>
+		{:else if !pushOk}
+			<p class="muted">Ce navigateur ne gère pas les notifications.</p>
+		{:else if !subscribedHere}
+			<div>
+				<Button type="button" size="sm" onclick={turnOn} disabled={pushBusy}>
+					Activer sur cet appareil
+				</Button>
+			</div>
+			{#if pushError}<p class="error" role="alert">{pushError}</p>{/if}
+		{/if}
+
+		{#if data.push.devices.length}
+			<ul class="passkeys" aria-label="Appareils notifiés">
+				{#each data.push.devices as d (d.id)}
+					<li>
+						<strong>{d.label}{d.hash === thisDevice ? ' (cet appareil)' : ''}</strong>
+						<span class="muted">
+							Ajouté le {fmt.format(new Date(d.createdAt))}{d.lastSuccessAt
+								? ` · dernière notification le ${fmt.format(new Date(d.lastSuccessAt))}`
+								: ''}
+						</span>
+						<form
+							method="POST"
+							action="?/removeDevice"
+							onsubmit={async (e) => {
+								if (d.hash !== thisDevice) return;
+								// Drop the browser's own subscription first, then send the form.
+								e.preventDefault();
+								const form = e.currentTarget;
+								await turnOff(d.hash);
+								form.requestSubmit();
+							}}
+						>
+							<input type="hidden" name="id" value={d.id} />
+							<Button type="submit" size="sm" variant="ghost">Retirer</Button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+
+			<form method="POST" action="?/alerts" class="alerts">
+				{#each ALERT_KINDS as kind (kind)}
+					<label class="check">
+						<input type="checkbox" name={kind} checked={data.push.settings[kind]} />
+						<span>
+							{ALERT_LABELS[kind].title}
+							<small class="muted">{ALERT_LABELS[kind].hint}</small>
+						</span>
+					</label>
+				{/each}
+				<div><Button type="submit" size="sm">Enregistrer</Button></div>
+			</form>
+			<form method="POST" action="?/testPush">
+				<div>
+					<Button type="submit" size="sm" variant="ghost">Envoyer une notification de test</Button>
+				</div>
+			</form>
+		{/if}
+		{#if form?.section === 'alerts'}
+			{#if form.error}<p class="error" role="alert">{form.error}</p>{/if}
+			{#if form.done}<p class="notice" role="status">{form.done}</p>{/if}
+		{/if}
+	{/if}
+
 	<h2>Sessions</h2>
 	<table>
 		<tbody>
@@ -205,6 +318,18 @@
 		gap: 0.25rem;
 		padding-bottom: var(--space-3, 0.75rem);
 		border-bottom: 1px solid var(--line, currentColor);
+	}
+	.alerts {
+		display: grid;
+		gap: 0.75rem;
+	}
+	.check {
+		display: flex;
+		gap: 0.75rem;
+		align-items: flex-start;
+	}
+	.check small {
+		display: block;
 	}
 	.rename {
 		display: flex;

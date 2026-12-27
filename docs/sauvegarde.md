@@ -15,6 +15,8 @@ Sans ces deux valeurs, une sauvegarde est inutilisable. Conserve-les dans un ges
 - `BACKUP_PASSPHRASE` : déchiffre les dumps.
 - `AUTH_ENCRYPTION_KEY` : les secrets TOTP sont chiffrés avec elle dans la base ; sans elle, les 2FA restaurés sont inutilisables.
 
+Facultatif, notifications : `VAPID_PRIVATE_KEY` se conserve avec le `.env`. La perdre ne fait perdre aucune donnée, mais chaque appareil doit se réabonner depuis « Mon compte » ; en générer une nouvelle avec `node scripts/make-vapid-keys.mjs`.
+
 Les dumps vivent sur le même hôte que la base : ils protègent d'une erreur ou d'une corruption, pas de la perte du disque. La sauvegarde de l'hôte (qui inclut `data/backups/`) et, plus tard, une copie hors site complètent le dispositif.
 
 ## Dump à la demande

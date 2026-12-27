@@ -176,3 +176,24 @@ export async function setCategoryArchived(
 		.returning({ id: categories.id });
 	return rows.length > 0;
 }
+
+/**
+ * The top-level category (the envelope) of a category, and the people it belongs to. For the
+ * notifications code only: it reads without a user and returns ids, never names.
+ */
+export async function envelopeAudience(
+	categoryId: string
+): Promise<{ rootId: string; memberIds: string[] } | null> {
+	const [row] = await db
+		.select({ parentId: categories.parentId })
+		.from(categories)
+		.where(eq(categories.id, categoryId))
+		.limit(1);
+	if (!row) return null;
+	const rootId = row.parentId ?? categoryId;
+	const members = await db
+		.select({ id: categoryMembers.userId })
+		.from(categoryMembers)
+		.where(eq(categoryMembers.categoryId, rootId));
+	return { rootId, memberIds: members.map((m) => m.id) };
+}

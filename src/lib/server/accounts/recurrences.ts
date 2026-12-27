@@ -3,6 +3,7 @@ import { todayParis } from '#lib/dates.js';
 import { nextFrom, occurrence, type RecurrenceUnit } from '#lib/recurrence.js';
 import { listCategories, canAssign } from '../categories/service.js';
 import { db } from '../db/index.js';
+import { emitTransactionSaved } from '../events.js';
 import { accountMembers, accounts, recurrences, transactions, users } from '../db/schema.js';
 import { logger } from '../logger.js';
 import {
@@ -53,6 +54,7 @@ const isDue = (r: Pick<Row, 'nextOn' | 'endOn'>, today: string) =>
 
 /** The row lock and the single database transaction make each occurrence created exactly once. */
 async function generateOne(id: string, today: string): Promise<void> {
+	const made: string[] = [];
 	await db.transaction(async (tx) => {
 		const [row] = await tx.select().from(recurrences).where(eq(recurrences.id, id)).for('update');
 		if (!row || !isDue(row, today)) return;
@@ -74,6 +76,7 @@ async function generateOne(id: string, today: string): Promise<void> {
 						createdBy: row.createdBy
 					})
 					.returning({ id: transactions.id });
+				made.push(created.id);
 				await writeShares(tx, {
 					id: created.id,
 					accountId: row.accountId,
@@ -86,6 +89,9 @@ async function generateOne(id: string, today: string): Promise<void> {
 		}
 		await tx.update(recurrences).set({ nextIndex, nextOn }).where(eq(recurrences.id, id));
 	});
+	// Announced once stored. A catch-up after downtime can create many: one alert each is enough.
+	for (const created of made)
+		emitTransactionSaved({ id: created, origin: 'recurrence', created: true });
 }
 
 /** Creates every operation that has become due, including those missed while the app was down. */

@@ -10,6 +10,15 @@ import {
 	verifySecondFactor
 } from '#lib/server/auth/service.js';
 import { listPasskeys, removePasskey, renamePasskey } from '#lib/server/auth/passkeys.js';
+import {
+	getSettings,
+	listDevices,
+	removeDevice,
+	saveSettings,
+	sendTest
+} from '#lib/server/notifications/service.js';
+import { pushEnabled, vapidPublicKey } from '#lib/server/notifications/config.js';
+import { ALERT_KINDS } from '#lib/push.js';
 import { audit } from '#lib/server/auth/audit.js';
 import { deleteUserSessions, listUserSessions } from '#lib/server/auth/session.js';
 
@@ -34,6 +43,20 @@ export const load = async ({ locals }) => {
 			createdAt: p.createdAt.toISOString(),
 			lastUsedAt: p.lastUsedAt?.toISOString() ?? null
 		})),
+		push: {
+			enabled: pushEnabled,
+			publicKey: pushEnabled ? vapidPublicKey : '',
+			devices: pushEnabled
+				? (await listDevices(user.id)).map((d) => ({
+						id: d.id,
+						label: d.label,
+						hash: d.hash,
+						createdAt: d.createdAt.toISOString(),
+						lastSuccessAt: d.lastSuccessAt?.toISOString() ?? null
+					}))
+				: [],
+			settings: await getSettings(user.id)
+		},
 		backupCodesLeft: user.totpEnabled ? await countUnusedBackupCodes(user.id) : null
 	};
 };
@@ -86,6 +109,29 @@ export const actions = {
 		const ok = id.success && (await removePasskey(locals.user!.id, id.data));
 		if (!ok) return fail(400, { section: 'passkeys', error: 'Passkey introuvable.' });
 		return { section: 'passkeys', done: 'Passkey supprimée.' };
+	},
+
+	alerts: async ({ request, locals }) => {
+		const data = await request.formData();
+		// A checkbox is absent from the form when unticked.
+		const settings = Object.fromEntries(
+			ALERT_KINDS.map((k) => [k, data.get(k) === 'on'])
+		) as Record<(typeof ALERT_KINDS)[number], boolean>;
+		await saveSettings(locals.user!.id, settings);
+		return { section: 'alerts', done: 'Préférences enregistrées.' };
+	},
+
+	removeDevice: async ({ request, locals }) => {
+		const id = z.uuid().safeParse(String((await request.formData()).get('id') ?? ''));
+		const ok = id.success && (await removeDevice(locals.user!.id, id.data));
+		if (!ok) return fail(400, { section: 'alerts', error: 'Appareil introuvable.' });
+		return { section: 'alerts', done: 'Appareil retiré.' };
+	},
+
+	testPush: async ({ locals }) => {
+		const result = await sendTest(locals.user!.id);
+		if (!result.ok) return fail(400, { section: 'alerts', error: result.error });
+		return { section: 'alerts', done: 'Notification envoyée.' };
 	},
 
 	logoutOthers: async ({ locals }) => {

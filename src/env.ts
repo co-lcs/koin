@@ -26,6 +26,19 @@ export const variables = defineEnvVars({
 			return origin;
 		}
 	},
+	VAPID_PUBLIC_KEY: {
+		description:
+			'Public key of the push notifications (node scripts/make-vapid-keys.mjs). Optional.',
+		schema: (value) => value ?? ''
+	},
+	VAPID_PRIVATE_KEY: {
+		description: 'Private key of the push notifications. Optional, but both keys or none.',
+		schema: (value) => value ?? ''
+	},
+	PUSH_EXTRA_HOSTS: {
+		description: 'Comma-separated extra push service host names allowed (tests only).',
+		schema: (value) => value ?? ''
+	},
 	TRUSTED_PROXIES: {
 		description: 'Comma-separated IPs allowed to set CF-Connecting-IP (the Cloudflare tunnel host)',
 		schema: (value) => value ?? ''
