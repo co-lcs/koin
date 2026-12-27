@@ -111,13 +111,22 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - `layerchart` est figé sur une version assez ancienne pour passer la règle d'âge minimum de pnpm : ne pas ajouter d'exclusion `minimumReleaseAgeExclude` pour la mettre à jour, attendre.
 - Axe du temps d'un graphe : utiliser des positions (0…n-1) avec des libellés de mois, pas une échelle de temps (décalage de fuseau).
 
+## PWA hors ligne (incrément 7a)
+
+- Modèle et raisons : `docs/adr/0015-pwa-hors-ligne.md`. Service worker dans `src/service-worker/` (son propre `tsconfig.json`, exclu du principal ; `pnpm check` le vérifie avec `tsc`). Logique pure et testée dans `src/lib/offline/` (`cache-policy`, `sync`), file IndexedDB dans `outbox.ts`, envoi dans `send.ts`, état partagé dans `state.svelte.ts`.
+- SvelteKit 3 n'a plus `$service-worker` : les fichiers viennent de `$app/manifest` et `self` de `$app/service-worker`.
+- Ajouter une page lisible hors ligne = l'ajouter à la liste blanche de `cache-policy.ts` (et à ses tests). Par défaut rien n'est gardé : les pages portent des données financières.
+- Une saisie hors ligne est envoyée par l'action de `/ajouter` elle-même. Une action refusée répond en **HTTP 400 avec un corps JSON** : lire le corps quel que soit le statut. Tout champ ajouté au formulaire d'ajout est repris tel quel par la file.
+- La file IndexedDB survit à la déconnexion : tout élément porte `userId`, et seuls ceux de l'utilisateur connecté sont affichés ou envoyés (`forUser`). Ne jamais lire la file sans ce filtre.
+- Icônes : `node scripts/make-icons.mjs` (les PNG de `static/icons/` sont versionnés). Les tests e2e hors ligne utilisent `context.setOffline` et un build de production (le worker n'existe pas en `dev`).
+
 ## Feuille de route
 
 3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
 4. Budget par enveloppes (fait).
 5. Dépenses partagées (« qui doit quoi », remboursements) (fait).
 6. Graphes et export CSV (fait).
-7. PWA : hors ligne, passkeys, notifications.
+7. PWA : 7a hors ligne et installation (fait), 7b passkeys, 7c notifications.
 
 L'ordre de 4 à 6 suit le README et reste à confirmer avant chaque incrément.
 

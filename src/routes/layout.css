@@ -185,3 +185,9 @@ header.top nav a {
 	text-decoration: none;
 	font-weight: 500;
 }
+header.top nav a {
+	white-space: nowrap;
+}
+header.top nav {
+	gap: 0.75rem;
+}
