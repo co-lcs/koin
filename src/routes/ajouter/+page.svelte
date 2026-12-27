@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { KIND_OPTIONS, parseCents } from '#lib/accounts.js';
 	import { categoryKindFor } from '#lib/categories.js';
+	import { discard, enqueue, outbox } from '#lib/offline/state.svelte.js';
 	import Amount from '#lib/components/Amount.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -27,6 +29,32 @@
 	// One id per form: a retried send cannot create the operation twice.
 	let id = $state('');
 	onMount(() => (id = crypto.randomUUID()));
+
+	let queued = $state('');
+	let queueError = $state('');
+
+	/** The form as it would be posted: strings only, duplicates (tags) kept in order. */
+	const fieldsOf = (data: FormData) =>
+		[...data.entries()].filter((e): e is [string, string] => typeof e[1] === 'string');
+
+	/** Offline (or the server cannot be reached): keep the operation and start a fresh form. */
+	async function keepForLater(fields: [string, string][]) {
+		queueError = '';
+		try {
+			await enqueue(id, fields);
+		} catch {
+			queueError = 'Impossible d’enregistrer hors ligne sur cet appareil. Réessaie avec du réseau.';
+			return;
+		}
+		queued = 'Enregistré hors ligne : il sera envoyé dès le retour du réseau.';
+		typed = '';
+		note = '';
+		tags = [];
+		categoryId = '';
+		repeat = '';
+		every = '1';
+		id = crypto.randomUUID();
+	}
 
 	const cents = $derived(parseCents(typed) ?? 0);
 	const destinations = $derived(data.accounts.filter((a) => a.id !== accountId));
@@ -63,7 +91,23 @@
 		</EmptyState>
 	{:else}
 		<h1>Ajouter</h1>
-		<form method="POST">
+		<form
+			method="POST"
+			use:enhance={({ formData, cancel }) => {
+				queued = '';
+				const fields = fieldsOf(formData);
+				if (!navigator.onLine) {
+					cancel();
+					void keepForLater(fields);
+					return;
+				}
+				return async ({ result, update }) => {
+					// No answer at all (network cut, tunnel down): same as offline.
+					if (result.type === 'error') await keepForLater(fields);
+					else await update();
+				};
+			}}
+		>
 			{#if id}<input type="hidden" name="id" value={id} />{/if}
 			<Segmented label="Type d’opération" name="kind" options={KIND_OPTIONS} bind:value={kind} />
 
@@ -144,15 +188,87 @@
 				{/if}
 			{/if}
 
+			{#if queued}<p class="queued" role="status">{queued}</p>{/if}
+			{#if queueError}<p class="error" role="alert">{queueError}</p>{/if}
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 			<Button type="submit" block disabled={cents === 0 || (kind === 'transfer' && !toAccountId)}>
 				Enregistrer
 			</Button>
 		</form>
+
+		{#if outbox.waiting.length > 0 || outbox.rejected.length > 0}
+			<section aria-labelledby="h-outbox" class="outbox">
+				<h2 id="h-outbox">En attente d’envoi</h2>
+				{#if outbox.needsLogin}
+					<p class="error" role="alert">
+						Ta session a expiré : <a href={resolve('/login')}>reconnecte-toi</a> pour envoyer ces opérations.
+					</p>
+				{/if}
+				<ul>
+					{#each outbox.waiting as item (item.id)}
+						{@const f = Object.fromEntries(item.fields)}
+						<li>
+							<span class="what">
+								<Amount value={parseCents(f.amount ?? '') ?? 0} size="m" />
+								<span class="sub">
+									{f.note || KIND_OPTIONS.find((k) => k.value === f.kind)?.label}
+								</span>
+							</span>
+							<Button variant="ghost" size="sm" onclick={() => discard(item.id)}>Annuler</Button>
+						</li>
+					{/each}
+					{#each outbox.rejected as item (item.id)}
+						{@const f = Object.fromEntries(item.fields)}
+						<li class="rejected">
+							<span class="what">
+								<Amount value={parseCents(f.amount ?? '') ?? 0} size="m" />
+								<span class="sub">Refusée : {item.error}</span>
+							</span>
+							<Button variant="ghost" size="sm" onclick={() => discard(item.id)}>Retirer</Button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 	{/if}
 </main>
 
 <style>
+	.queued {
+		color: var(--text-2);
+		background: var(--accent-soft);
+		border-radius: var(--r-m);
+		padding: var(--sp-3) var(--sp-4);
+		margin: var(--sp-3) 0;
+	}
+	.outbox {
+		margin-top: var(--sp-6);
+	}
+	.outbox ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.outbox li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--sp-3);
+		min-height: 56px;
+		border-top: 1px solid var(--line);
+	}
+	.what {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.sub {
+		font-size: var(--fs-caption);
+		color: var(--text-2);
+	}
+	.rejected .sub {
+		color: var(--warn);
+	}
 	.amount {
 		text-align: center;
 		padding: var(--sp-4) 0 var(--sp-2);

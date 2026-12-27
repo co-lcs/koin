@@ -1,25 +1,24 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { outbox } from '#lib/offline/state.svelte.js';
 
-	/** Number of transactions waiting to be sent (offline queue, increment 7). */
-	let { pending = 0 }: { pending?: number } = $props();
-	let online = $state(true);
+	/** Short wording for a crowded header: the dashed dot already says "offline". */
+	let { compact = false }: { compact?: boolean } = $props();
 
-	onMount(() => {
-		online = navigator.onLine;
-		const up = () => (online = true);
-		const down = () => (online = false);
-		addEventListener('online', up);
-		addEventListener('offline', down);
-		return () => {
-			removeEventListener('online', up);
-			removeEventListener('offline', down);
-		};
-	});
-
-	const status = $derived(!online ? 'offline' : pending > 0 ? 'pending' : 'ok');
+	const status = $derived(
+		!outbox.online ? 'offline' : outbox.needsLogin ? 'login' : outbox.pending > 0 ? 'pending' : 'ok'
+	);
 	const text = $derived(
-		status === 'offline' ? 'Hors ligne' : status === 'pending' ? `${pending} en attente` : 'À jour'
+		status === 'offline'
+			? outbox.pending > 0
+				? compact
+					? `${outbox.pending} en attente`
+					: `Hors ligne · ${outbox.pending} en attente`
+				: 'Hors ligne'
+			: status === 'login'
+				? 'Reconnexion requise'
+				: status === 'pending'
+					? `${outbox.pending} en attente`
+					: 'À jour'
 	);
 </script>
 
@@ -33,6 +32,7 @@
 		font-size: var(--fs-label);
 		color: var(--text-2);
 		min-height: 32px;
+		white-space: nowrap;
 		padding: 0 12px;
 		border: 1px solid var(--line-strong);
 		border-radius: var(--r-pill);
@@ -48,5 +48,9 @@
 	}
 	.offline i {
 		border-style: dashed;
+	}
+	.login {
+		color: var(--warn);
+		border-color: var(--warn);
 	}
 </style>
