@@ -34,6 +34,8 @@ export async function createAccount(
 	opts: { type?: string; balance?: string; shareWith?: string } = {}
 ) {
 	await page.goto('/comptes/nouveau');
+	// The member checkboxes are bound to state: a click before hydration would be reset.
+	await page.waitForLoadState('networkidle');
 	await page.getByLabel('Nom du compte').fill(name);
 	if (opts.type) await page.getByLabel('Type').selectOption({ label: opts.type });
 	if (opts.balance) await page.getByLabel('Solde initial').fill(opts.balance);

@@ -3,11 +3,12 @@
 
 	type Props = {
 		href: string;
-		kind: 'expense' | 'income' | 'transfer';
+		kind: 'expense' | 'income' | 'transfer' | 'settlement';
 		signed: number;
 		occurredOn: string;
 		note: string | null;
 		otherAccountName: string | null;
+		counterpartyName?: string | null;
 		categoryLabel?: string | null;
 		tags?: string[];
 		/** Shown only on shared accounts. */
@@ -21,6 +22,7 @@
 		occurredOn,
 		note,
 		otherAccountName,
+		counterpartyName,
 		categoryLabel,
 		tags = [],
 		authorName,
@@ -32,13 +34,15 @@
 		note ??
 			// A transfer keeps saying where the money went.
 			(kind === 'transfer' ? null : categoryLabel) ??
-			(kind === 'transfer'
-				? incoming
-					? `Virement depuis ${otherAccountName}`
-					: `Virement vers ${otherAccountName}`
-				: kind === 'income'
-					? 'Revenu'
-					: 'Dépense')
+			(kind === 'settlement'
+				? `Remboursement à ${counterpartyName}`
+				: kind === 'transfer'
+					? incoming
+						? `Virement depuis ${otherAccountName}`
+						: `Virement vers ${otherAccountName}`
+					: kind === 'income'
+						? 'Revenu'
+						: 'Dépense')
 	);
 	const sub = $derived(
 		[
