@@ -9,6 +9,7 @@ import {
 	replaceBackupCodes,
 	verifySecondFactor
 } from '#lib/server/auth/service.js';
+import { listPasskeys, removePasskey, renamePasskey } from '#lib/server/auth/passkeys.js';
 import { audit } from '#lib/server/auth/audit.js';
 import { deleteUserSessions, listUserSessions } from '#lib/server/auth/session.js';
 
@@ -26,6 +27,12 @@ export const load = async ({ locals }) => {
 			current: s.id === locals.session!.id,
 			userAgent: s.userAgent ?? 'Appareil inconnu',
 			lastSeenAt: s.lastSeenAt.toISOString()
+		})),
+		passkeys: (await listPasskeys(user.id)).map((p) => ({
+			id: p.id,
+			name: p.name,
+			createdAt: p.createdAt.toISOString(),
+			lastUsedAt: p.lastUsedAt?.toISOString() ?? null
 		})),
 		backupCodesLeft: user.totpEnabled ? await countUnusedBackupCodes(user.id) : null
 	};
@@ -63,6 +70,22 @@ export const actions = {
 			section: 'password',
 			done: 'Mot de passe modifié. Les autres sessions ont été fermées.'
 		};
+	},
+
+	renamePasskey: async ({ request, locals }) => {
+		const data = await request.formData();
+		const id = z.uuid().safeParse(String(data.get('id') ?? ''));
+		const ok =
+			id.success && (await renamePasskey(locals.user!.id, id.data, String(data.get('name') ?? '')));
+		if (!ok) return fail(400, { section: 'passkeys', error: 'Passkey introuvable.' });
+		return { section: 'passkeys', done: 'Passkey renommée.' };
+	},
+
+	removePasskey: async ({ request, locals }) => {
+		const id = z.uuid().safeParse(String((await request.formData()).get('id') ?? ''));
+		const ok = id.success && (await removePasskey(locals.user!.id, id.data));
+		if (!ok) return fail(400, { section: 'passkeys', error: 'Passkey introuvable.' });
+		return { section: 'passkeys', done: 'Passkey supprimée.' };
 	},
 
 	logoutOthers: async ({ locals }) => {

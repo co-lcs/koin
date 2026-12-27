@@ -120,13 +120,23 @@ Voir `docs/adr/`. Résumé : SvelteKit + PostgreSQL + Drizzle ; auth maison (Arg
 - La file IndexedDB survit à la déconnexion : tout élément porte `userId`, et seuls ceux de l'utilisateur connecté sont affichés ou envoyés (`forUser`). Ne jamais lire la file sans ce filtre.
 - Icônes : `node scripts/make-icons.mjs` (les PNG de `static/icons/` sont versionnés). Les tests e2e hors ligne utilisent `context.setOffline` et un build de production (le worker n'existe pas en `dev`).
 
+## Passkeys (incrément 7b)
+
+- Modèle et raisons : `docs/adr/0016-passkeys.md`. Code : `src/lib/server/auth/passkeys.ts` (tables `passkeys`, `webauthn_challenges`), helpers purs testés dans `src/lib/passkey.ts`, côté navigateur `src/lib/passkey-client.ts`. Bibliothèque : `@simplewebauthn`.
+- Endpoints JSON : `/login/passkey/{options,verify}` (publics, listés dans `PUBLIC_PREFIXES`) et `/account/passkeys/{options,verify}`. Ils vérifient eux-mêmes l'en-tête `Origin` (`fromOurOrigin`) : le contrôle CSRF de SvelteKit ne couvre que les formulaires.
+- Une connexion par passkey crée une session complète (pas de TOTP) mais le garde `/setup-2fa` reste inchangé : mot de passe + TOTP est le parcours de secours et doit exister.
+- `rpID` dérive de `ORIGIN` : changer de domaine invalide toutes les passkeys.
+- Une connexion par passkey doit vider le cache du service worker comme `/login` : `endsSession` connaît `/login/passkey/verify`.
+- Ne jamais renvoyer `credential_id` ni `public_key` à une page (`listPasskeys` ne sélectionne que le nom et les dates).
+- Tests e2e : authentificateur virtuel Chromium (CDP `WebAuthn`), voir `e2e/passkeys.test.ts`.
+
 ## Feuille de route
 
 3. 3a catégories (fait), 3b tags (fait), 3c récurrences (fait).
 4. Budget par enveloppes (fait).
 5. Dépenses partagées (« qui doit quoi », remboursements) (fait).
 6. Graphes et export CSV (fait).
-7. PWA : 7a hors ligne et installation (fait), 7b passkeys, 7c notifications.
+7. PWA : 7a hors ligne et installation (fait), 7b passkeys (fait), 7c notifications.
 
 L'ordre de 4 à 6 suit le README et reste à confirmer avant chaque incrément.
 

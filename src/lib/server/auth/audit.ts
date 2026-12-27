@@ -20,7 +20,11 @@ export type AuditEvent =
 	| 'user_disabled'
 	| 'user_enabled'
 	| 'totp_exemption_changed'
-	| 'sessions_revoked';
+	| 'sessions_revoked'
+	| 'passkey_added'
+	| 'passkey_removed'
+	| 'passkey_login'
+	| 'passkey_login_failed';
 
 /** Records a security event. `meta` must never contain secrets, emails or IP addresses. */
 export async function audit(

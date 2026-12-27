@@ -7,6 +7,7 @@ import { encryptionKey } from './config.js';
 import { decrypt, encrypt } from './crypto.js';
 import { hashPassword, validatePassword, verifyDummy, verifyPassword } from './password.js';
 import { FailureLimiter } from './rate-limit.js';
+import { removeAllPasskeys } from './passkeys.js';
 import { deleteUserSessions } from './session.js';
 import { generateToken, hashToken } from './tokens.js';
 import { generateSecret, verifyTotp } from './totp.js';
@@ -267,7 +268,10 @@ export async function consumeToken(
 	});
 	if (!done) return { ok: false, error: 'Ce lien est invalide ou a expiré.' };
 
-	if (kind === 'reset') await deleteUserSessions(user.id);
+	if (kind === 'reset') {
+		await deleteUserSessions(user.id);
+		await removeAllPasskeys(user.id);
+	}
 	await audit(kind === 'invite' ? 'invite_accepted' : 'password_reset', user.id);
 	return { ok: true, user };
 }
