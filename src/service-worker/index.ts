@@ -1,5 +1,6 @@
 import { assets, immutable } from '$app/manifest';
 import { self } from '$app/service-worker';
+import { parsePayload, safeUrl } from '#lib/push.js';
 import {
 	PAGES_CACHE,
 	endsSession,
@@ -81,6 +82,14 @@ self.addEventListener('fetch', (event) => {
 	if (endsSession(request)) {
 		// Signing in or out changes whose pages these are: drop them before the request goes on.
 		event.waitUntil(caches.delete(PAGES_CACHE));
+		// Alerts belong to the person who asked for them on this device: signing out stops them.
+		if (url.pathname === '/logout')
+			event.waitUntil(
+				self.registration.pushManager
+					.getSubscription()
+					.then((sub) => sub?.unsubscribe())
+					.catch(() => {})
+			);
 		return;
 	}
 	if (request.method !== 'GET') return;
@@ -94,4 +103,62 @@ self.addEventListener('fetch', (event) => {
 	} else if (request.mode === 'navigate') {
 		event.respondWith(fetch(request).catch(offlinePage));
 	}
+});
+
+// ------------------------------------------------------------------ notifications (ADR 0017)
+
+self.addEventListener('push', (event) => {
+	// The server sends JSON (see `parsePayload`); anything else still shows a harmless message.
+	const { title, body, url, tag } = parsePayload(event.data?.text() ?? '');
+	event.waitUntil(
+		self.registration.showNotification(title, {
+			body,
+			tag,
+			icon: '/icons/icon-192.png',
+			data: { url }
+		})
+	);
+});
+
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const target = new URL(safeUrl(event.notification.data?.url), self.location.origin).href;
+	event.waitUntil(
+		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
+			for (const w of windows) {
+				if (new URL(w.url).origin !== self.location.origin) continue;
+				await w.focus();
+				if ('navigate' in w) return void (await w.navigate(target));
+				return;
+			}
+			await self.clients.openWindow(target);
+		})
+	);
+});
+
+// The browser renewed or lost the subscription: register the new one if the session allows it.
+self.addEventListener('pushsubscriptionchange', (event) => {
+	const change = event as Event & {
+		oldSubscription?: PushSubscription;
+		newSubscription?: PushSubscription;
+	};
+	event.waitUntil(
+		(async () => {
+			const key = change.oldSubscription?.options.applicationServerKey;
+			const sub =
+				change.newSubscription ??
+				(key
+					? await self.registration.pushManager.subscribe({
+							userVisibleOnly: true,
+							applicationServerKey: key
+						})
+					: null);
+			if (!sub) return;
+			await fetch('/account/notifications/subscribe', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ subscription: sub.toJSON(), label: 'Appareil' })
+			});
+		})().catch(() => {})
+	);
 });

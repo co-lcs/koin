@@ -71,6 +71,13 @@
       "when": 1798383066793,
       "tag": "0009_reflective_butterfly",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798383789068,
+      "tag": "0010_unique_quasar",
+      "breakpoints": true
     }
   ]
 }

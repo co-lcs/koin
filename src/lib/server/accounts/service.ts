@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
+import { emitTransactionSaved } from '../events.js';
 import { accountMembers, accounts, transactions, users } from '../db/schema.js';
 import { canAssign, listCategories } from '../categories/service.js';
 import { validPercents } from '#lib/shares.js';
@@ -374,7 +375,10 @@ export async function createTransaction(
 		if (inserted) await writeShares(tx, { ...input, id: inserted.id });
 		return inserted;
 	});
-	if (row) return { ok: true, id: row.id };
+	if (row) {
+		emitTransactionSaved({ id: row.id, origin: 'manual', created: true });
+		return { ok: true, id: row.id };
+	}
 
 	// Same id already stored: a retry by its author succeeds; anyone else learns nothing.
 	const existing = input.id ? await getTransaction(userId, input.id) : null;
@@ -430,6 +434,7 @@ export async function updateTransaction(
 			.where(eq(transactions.id, id));
 		await writeShares(tx, { ...input, id });
 	});
+	emitTransactionSaved({ id, origin: 'manual', created: false });
 	return { ok: true, id };
 }
 
@@ -468,7 +473,10 @@ export async function createSettlement(
 		})
 		.onConflictDoNothing({ target: transactions.id })
 		.returning({ id: transactions.id });
-	if (row) return { ok: true, id: row.id };
+	if (row) {
+		emitTransactionSaved({ id: row.id, origin: 'settlement', created: true });
+		return { ok: true, id: row.id };
+	}
 	const existing = input.id ? await getTransaction(userId, input.id) : null;
 	if (existing && existing.createdBy === userId) return { ok: true, id: existing.id };
 	return { ok: false, error: 'Opération déjà enregistrée.' };

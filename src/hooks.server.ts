@@ -3,6 +3,8 @@ import { sequence } from '@sveltejs/kit/hooks';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { generateDue } from '#lib/server/accounts/recurrences.js';
 import { SESSION_COOKIE, secureCookies } from '#lib/server/auth/config.js';
+import { registerNotifications } from '#lib/server/notifications/triggers.js';
+import { purgeOldAlerts } from '#lib/server/notifications/service.js';
 import { purgeExpiredChallenges } from '#lib/server/auth/passkeys.js';
 import { clearSessionCookie, loadSession, purgeExpiredSessions } from '#lib/server/auth/session.js';
 import { runMigrations } from '#lib/server/db/index.js';
@@ -12,6 +14,7 @@ import { securityHeaders } from '#lib/server/security-headers.js';
 // Runs once when the server starts: apply pending migrations (single instance).
 export const init: ServerInit = async () => {
 	await runMigrations();
+	registerNotifications();
 	const hourly = async () => {
 		await purgeExpiredSessions().catch((e) =>
 			logger.error({ err: String(e) }, 'session purge failed')
@@ -19,6 +22,7 @@ export const init: ServerInit = async () => {
 		await purgeExpiredChallenges().catch((e) =>
 			logger.error({ err: String(e) }, 'challenge purge failed')
 		);
+		await purgeOldAlerts().catch((e) => logger.error({ err: String(e) }, 'alert purge failed'));
 		await generateDue();
 	};
 	await hourly();

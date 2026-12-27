@@ -2,7 +2,7 @@
 
 Application web de gestion de budget personnel et de couple, auto-hébergée. Pensée pour être utilisée au quotidien sur téléphone (PWA, saisie hors ligne) et sur ordinateur (analyse).
 
-> Projet en construction, développé par petits incréments. État courant : comptes, transactions, budget par enveloppes, dépenses partagées, graphes, export CSV et PWA hors ligne (incrément 7a).
+> Projet en construction, développé par petits incréments. État courant : comptes, transactions, budget par enveloppes, dépenses partagées, graphes, export CSV et PWA hors ligne (incrément 7a), passkeys (7b), notifications (7c).
 
 ## Fonctionnalités visées
 
